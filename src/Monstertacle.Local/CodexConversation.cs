@@ -8,13 +8,17 @@ internal sealed class CodexConversation(CodexSocket socket, Guid threadId)
 {
     private const string ToolName = "monstertacle_completion";
 
-    internal async Task OpenAsync(CancellationToken token)
+    internal async Task CheckAvailableAsync(CancellationToken token)
     {
         var listing = await socket.CallAsync("thread/list", new { includedThreadIds = new[] { threadId }, archived = false, limit = 1,
             sourceKinds = new[] { "appServer", "cli", "vscode" } }, token);
         var threads = listing.GetProperty("data");
         if (threads.GetArrayLength() != 1 || threads[0].GetProperty("id").GetGuid() != threadId || threads[0].GetProperty("ephemeral").GetBoolean())
             throw new InvalidDataException("The enrolled saved conversation is unavailable.");
+    }
+
+    internal async Task ResumeAsync(CancellationToken token)
+    {
         var resumed = await socket.CallAsync("thread/resume", new { threadId, excludeTurns = true }, token);
         if (resumed.GetProperty("thread").GetProperty("id").GetGuid() != threadId) throw new InvalidDataException();
     }

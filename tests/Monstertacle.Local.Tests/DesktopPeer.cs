@@ -14,6 +14,7 @@ internal sealed class DesktopPeer : IAsyncDisposable
     internal Guid Turn { get; } = Guid.NewGuid();
     internal List<string> Sent { get; } = [];
     internal bool Drop { get; set; }
+    internal int ResumeCount { get; private set; }
     internal bool Oversized { get; set; }
     internal bool Archived { get; set; }
     internal bool Incomplete { get; set; }
@@ -68,7 +69,11 @@ internal sealed class DesktopPeer : IAsyncDisposable
             return new { data = Archived ? [] : new[] { new { id = thread, ephemeral = false } } };
         }
         Assert.Equal(thread, args.GetProperty("threadId").GetGuid());
-        if (method == "thread/resume") return new { thread = new { id = thread } };
+        if (method == "thread/resume")
+        {
+            ResumeCount++;
+            return new { thread = new { id = thread } };
+        }
         if (method == "turn/start")
         {
             Assert.Empty(args.GetProperty("input").EnumerateArray());

@@ -59,6 +59,7 @@ public sealed class DesktopDeliveryTests
         Assert.Equal(0, await Program.Main(["desktop-step", directory]));
         Assert.Equal(0, await Program.Main(["desktop-step", directory]));
         Assert.Single(peer.Sent);
+        Assert.Equal(1, peer.ResumeCount);
         await VerifyStoredReceiptAsync(route, directory, packet, peer);
     }
 

@@ -22,11 +22,12 @@ internal sealed class DesktopDelivery(IDeliveryCheckpoint checkpoint, DesktopIde
         var packet = JsonSerializer.Deserialize<DesktopPacket>(pending.Payload.Span, LocalProtocol.Json) ?? throw new InvalidDataException();
         if (packet.Destination != destination || packet.Event != next) throw new InvalidDataException("Pending event differs from the authorized source.");
         string payload = Encoding.UTF8.GetString(pending.Payload.Span);
-        await conversation.OpenAsync(token);
+        await conversation.CheckAvailableAsync(token);
         if (state.Phase == DeliveryPhase.Pending)
         {
             var prior = await conversation.InspectAsync(payload, packet.Attempt, beforeSend: true, token);
             if (!prior.Complete || prior.Item is not null) return new("history_unavailable", state.Position);
+            await conversation.ResumeAsync(token);
             if (await authorize(token) != next) throw new UnauthorizedAccessException();
             await checkpoint.MarkSendingAsync(token);
             string turn = await conversation.SendAsync(payload, token);
