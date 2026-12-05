@@ -30,6 +30,8 @@ public sealed class BoundBridgeTests
             var args = new Dictionary<string, object?> { ["id"] = Guid.NewGuid(), ["task"] = "review fixture" };
             await CheckSubmissionAsync(mcp, args, null, false, token);
             await CheckSubmissionAsync(mcp, args, Guid.NewGuid(), false, token);
+            var continuation = new Dictionary<string, object?>(args) { ["after"] = Guid.NewGuid() };
+            await CheckSubmissionAsync(mcp, continuation, origin.Conversation, false, token);
             await CheckSubmissionAsync(mcp, args, origin.Conversation, true, token);
             Assert.True((await client.CallAsync(new("revoke", route), token)).Ok);
             await CheckSubmissionAsync(mcp, args, origin.Conversation, false, token);

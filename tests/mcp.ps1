@@ -1,5 +1,5 @@
 param([Parameter(Mandatory)][string]$Cli, [Parameter(Mandatory)][string]$Workspace,
-  [Parameter(Mandatory)][string]$Id, [switch]$Writable, [string[]]$TransportArguments)
+  [Parameter(Mandatory)][string]$Id, [switch]$Writable, [string]$FollowUpId, [string[]]$TransportArguments)
 $ErrorActionPreference = 'Stop'
 $start = [Diagnostics.ProcessStartInfo]::new($Cli)
 $start.UseShellExecute = $false
@@ -33,6 +33,12 @@ try {
   if ($Writable) {
     $created = Invoke-Rpc 'tools/call' @{name='local_run';arguments=@{id=$Id;task='review workspace'}}
     if ($created.error -or $created.result.isError) { throw 'Explicit MCP submission failed' }
+    if ($FollowUpId) {
+      $reply = (Invoke-Rpc 'tools/call' @{name='local_run';arguments=@{id=$FollowUpId;after=$Id;task='follow-up'}}).result
+      $accepted = $reply.structuredContent
+      if (!$accepted) { $accepted = $reply.content[0].text | ConvertFrom-Json }
+      if ($reply.isError -or !$accepted.ok -or $accepted.id -ne $FollowUpId) { throw 'MCP follow-up was refused' }
+    }
   } else {
     $denied = Invoke-Rpc 'tools/call' @{name='local_run';arguments=@{id=$Id;task='never execute'}}
     if (!$denied.error -and !$denied.result.isError) { throw 'Read-only MCP accepted a mutation' }

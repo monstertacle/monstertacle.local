@@ -31,7 +31,7 @@ internal static class Program
         string? input = options.Input == "-" ? await ReadTaskAsync(Console.OpenStandardInput(), token) : options.Input;
         string operation = options.Command == "watch" ? "status" : options.Command;
         if (operation == "run") Console.Error.WriteLine($"Request {options.Id:D}");
-        var reply = await client.CallAsync(new(operation, options.Id, input, options.Confirmation) { Selection = options.Selection }, token);
+        var reply = await client.CallAsync(new(operation, options.Id, input, options.Confirmation, options.After) { Selection = options.Selection }, token);
         bool wait = options.Command == "watch" || options.Command == "run" && !options.Detach;
         if (wait) reply = await WaitAsync(client, options, reply, token);
         Print(reply, options.Json);

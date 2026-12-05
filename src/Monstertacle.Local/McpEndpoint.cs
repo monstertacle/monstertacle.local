@@ -44,5 +44,6 @@ internal sealed class ReadTools(LocalClient client)
 internal sealed class SubmitTool(LocalClient client)
 {
     [McpServerTool(Name = "local_run"), Description("Submit one task to the fixed trusted workspace. Retain the UUID for lookup and identical retries.")]
-    public Task<LocalReply> Run(Guid id, string task, CancellationToken token) => client.CallAsync(new("run", id, task), token);
+    public Task<LocalReply> Run(Guid id, string task, CancellationToken token, Guid? after = null)
+        => client.CallAsync(new("run", id, task, After: after), token);
 }
