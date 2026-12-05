@@ -8,6 +8,9 @@
     <NuGetLockFilePath Condition="$([MSBuild]::IsOSPlatform('Windows'))">packages.windows.lock.json</NuGetLockFilePath>
   </PropertyGroup>
   <ItemGroup>
+    <None Include="../../LICENSE" Link="LICENSE" CopyToPublishDirectory="PreserveNewest"/>
+    <None Include="../../scripts/switch-workspace-owner.ps1" Link="scripts/switch-workspace-owner.ps1" CopyToPublishDirectory="PreserveNewest"/>
+    <None Include="../../docs/controller-handoff.md" Link="docs/controller-handoff.md" CopyToPublishDirectory="PreserveNewest"/>
     <InternalsVisibleTo Include="Monstertacle.Local.Tests"/>
     <Using Alias="NativeLease" Include="Monstertacle.Multisession.Windows.WindowsStateDirectoryLease" Condition="'$(TargetFramework)' == 'net11.0-windows'" />
     <Using Alias="NativeLease" Include="Monstertacle.Multisession.Linux.LinuxStateDirectoryLease" Condition="'$(TargetFramework)' == 'net11.0'" />
