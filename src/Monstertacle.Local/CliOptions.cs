@@ -8,6 +8,7 @@ internal sealed record CliOptions(string Command, string WorkspacePath, Guid Id,
         monstertacle recovery UUID [--workspace DIR] [--json]
         monstertacle confirm-ended UUID --revision N --decision UUID --reason TEXT --evidence REF [--workspace DIR]
         monstertacle mcp --stdio --workspace DIR [--allow-run]
+        monstertacle desktop-init|desktop-step PRIVATE_ROUTE_DIRECTORY
         monstertacle host|host-stop [--workspace DIR]
         Use '-' as TASK to read private task text from stdin. Save the UUID before a retry.
         """;

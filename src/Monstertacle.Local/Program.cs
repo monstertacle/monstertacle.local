@@ -12,7 +12,12 @@ internal static class Program
         using var stop = new OperatorInterrupt();
         using var registration = System.Runtime.InteropServices.PosixSignalRegistration.Create(
             System.Runtime.InteropServices.PosixSignal.SIGINT, stop.Cancel);
-        try { return await InvokeAsync(CliOptions.Parse(args), stop.Token); }
+        try
+        {
+            if (args is ["desktop-init" or "desktop-step", var directory])
+                return await DesktopCommand.RunAsync(args[0], directory, stop.Token);
+            return await InvokeAsync(CliOptions.Parse(args), stop.Token);
+        }
         catch (OperationCanceledException) when (stop.Token.IsCancellationRequested) { return 130; }
         catch (ArgumentException) { Console.Error.WriteLine(CliOptions.Usage); return 2; }
         catch (Exception e) when (e is not OutOfMemoryException)

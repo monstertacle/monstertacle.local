@@ -11,6 +11,7 @@
     <InternalsVisibleTo Include="Monstertacle.Local.Tests"/>
     <Using Alias="NativeLease" Include="Monstertacle.Multisession.Windows.WindowsStateDirectoryLease" Condition="'$(TargetFramework)' == 'net11.0-windows'" />
     <Using Alias="NativeLease" Include="Monstertacle.Multisession.Linux.LinuxStateDirectoryLease" Condition="'$(TargetFramework)' == 'net11.0'" />
+    <PackageReference Include="Monstertacle.Multisession.Checkpoints.Delivery" Version="0.2.0-alpha.10"/>
     <PackageReference Include="Monstertacle.Multisession.Storage.Sqlite" Version="0.2.0-alpha.10"/>
     <PackageReference Include="Monstertacle.Multisession.Linux" Version="0.2.0-alpha.10" Condition="'$(TargetFramework)' == 'net11.0'"/>
     <PackageReference Include="Monstertacle.Multisession.Windows" Version="0.2.0-alpha.10" Condition="'$(TargetFramework)' == 'net11.0-windows'"/>

@@ -1,5 +1,7 @@
 using System.Text.Json;
 
+if (args is ["desktop-feed"]) { await FeedPeer.ServeAsync(); return; }
+
 string? line;
 string? workspace = null;
 const string session = "disposable-fixture";

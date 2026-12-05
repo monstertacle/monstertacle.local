@@ -39,6 +39,8 @@ For local stdio MCP, configure the command and arguments as an array:
 
 The default tools are `local_status` and `local_result`. An operator can add `--allow-run` at server startup to expose `local_run`. The caller supplies a request UUID and task text; the operator binds the workspace and agent. This version trusts the OS account. Written tasks can exercise that account's configured agent permissions. Keep untrusted projects or principals in separate accounts. See [SSH access](docs/remote.md) and [architecture](docs/architecture.md).
 
+For opt-in delivery of terminal events to an enrolled Codex conversation, see the [desktop setup and recovery procedure](specs/008-desktop-receipts/plan.md#operator-setup).
+
 ## Development
 
 Activate the staged secret check with `git config core.hooksPath .githooks` and install the pinned Gitleaks version. See [quality and security](docs/quality.md), the [constitution](.specify/memory/constitution.md) and the [feature specifications](specs). The package is licensed under the [MIT license](LICENSE).
