@@ -14,6 +14,10 @@ internal static class Program
             System.Runtime.InteropServices.PosixSignal.SIGINT, stop.Cancel);
         try
         {
+            if (args is ["archive-verify-job", var jobRoot, var jobId, ..] && args.Length <= 4)
+                return ArchiveCommand.Job(jobRoot, jobId, args.Length == 4 ? args[3] : null);
+            if (args is ["archive-verify", var jobs, var waits, var id, ..] && args.Length <= 5)
+                return ArchiveCommand.Run(jobs, waits, id, args.Length == 5 ? args[4] : null);
             if (args is ["desktop-init" or "desktop-step", var directory])
                 return await DesktopCommand.RunAsync(args[0], directory, stop.Token);
             return await InvokeAsync(CliOptions.Parse(args), stop.Token);
