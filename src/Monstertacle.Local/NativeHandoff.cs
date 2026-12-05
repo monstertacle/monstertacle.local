@@ -23,7 +23,7 @@ internal sealed record NativeHandoff(int Version, Guid Owner, Guid Epoch, string
     internal void CheckEnrollment(string workspace, Guid epoch)
     {
         if (Version != 1 || Owner == Guid.Empty || Epoch != epoch || Thread == Guid.Empty || Turn == Guid.Empty ||
-            Source is not ("cli" or "vscode" or "appServer") || !Bounded(Run) || !Bounded(Provider) || !Bounded(Model) ||
+            Source is not ("cli" or "exec" or "vscode" or "appServer") || !Bounded(Run) || !Bounded(Provider) || !Bounded(Model) ||
             !SameDirectory(workspace, Workspace) || !SameDirectory(Profile, Profile) ||
             !Monstertacle.Local.Workspace.IsOutside(workspace, Profile))
             throw new InvalidDataException("Invalid handoff enrollment.");
@@ -36,16 +36,18 @@ internal sealed record NativeHandoff(int Version, Guid Owner, Guid Epoch, string
         Path.IsPathFullyQualified(actual) && string.Equals(expected, Monstertacle.Local.Workspace.CanonicalDirectory(actual),
             OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 
-    internal void VerifySource(JsonElement document)
+    internal string? VerifySource(JsonElement document)
     {
         // Source writers may use Pascal or camel case. Ambiguous case aliases never select a field.
         var record = document.EnumerateObject().ToDictionary(p => p.Name, p => p.Value, StringComparer.OrdinalIgnoreCase);
+        string? recordedModel = record["model"].GetString();
         if (record["id"].GetString() != Run || record["backend"].GetString() != "codex" ||
-            record["model"].GetString() != Model || record["sessionId"].GetGuid() != Thread ||
+            recordedModel is not null && recordedModel != Model || record["sessionId"].GetGuid() != Thread ||
             !SameDirectory(Workspace, record["workspace"].GetString()!) || record["active"].GetBoolean() ||
             record["exitCode"].GetInt32() != 0 || !record["endedUtc"].TryGetDateTimeOffset(out _) ||
             new[] { "error", "failureKind", "retryAt" }.Any(k => record.TryGetValue(k, out var v) && v.ValueKind != JsonValueKind.Null))
             throw new InvalidDataException("A matching, successfully ended source run is required.");
+        return recordedModel;
     }
 
     internal void VerifyThread(JsonElement thread)

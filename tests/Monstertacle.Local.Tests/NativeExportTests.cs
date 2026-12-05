@@ -7,8 +7,10 @@ namespace Monstertacle.Local.Tests;
 
 public sealed class NativeExportTests
 {
-    [Fact]
-    public async Task ExportsOnlyMetadataFromExactOwnerGenerationAndReadOnlyPeer()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ExportsOnlyMetadataFromExactOwnerGenerationAndReadOnlyPeer(bool unspecified)
     {
         using var fixture = new WorkspaceFixture();
         var client = new LocalClient(fixture.Workspace);
@@ -17,8 +19,8 @@ public sealed class NativeExportTests
         {
             var drain = (await client.CallAsync(new("drain"), default)).Admission!;
             var handoff = new NativeHandoff(1, drain.Owner, drain.Epoch!.Value, fixture.Workspace.DirectoryPath, directory,
-                "source-run", Guid.NewGuid(), Guid.NewGuid(), "cli", "fixture", "fixture");
-            string digest = await StageAsync(directory, handoff);
+                "source-run", Guid.NewGuid(), Guid.NewGuid(), "exec", "fixture", "fixture");
+            string digest = await StageAsync(directory, handoff, unspecified);
             var methods = new List<string?>();
             var thread = ThreadInfo(handoff);
             var tip = TipInfo(handoff);
@@ -42,7 +44,7 @@ public sealed class NativeExportTests
             await using var peer = new CodexTestSocket(Path.Combine(directory, "codex.sock"), Read);
             await peer.StartAsync();
             string[] cli = ["native-export", directory, digest, handoff.Epoch.ToString(), "--workspace", handoff.Workspace];
-            Assert.Equal(0, await Program.Main(cli));
+            await VerifyExportAsync(cli, unspecified);
             Assert.Equal(new[] { "initialize", "thread/read", "thread/turns/list" }, methods);
             await VerifyRestartAsync(fixture.Workspace, client, cli);
             profile = fixture.DirectoryPath;
@@ -61,6 +63,20 @@ public sealed class NativeExportTests
             await client.CallAsync(new("host-stop"), default);
             if (Directory.Exists(directory)) Directory.Delete(directory, true);
         }
+    }
+
+    private static async Task VerifyExportAsync(string[] cli, bool unspecified)
+    {
+        var stdout = Console.Out;
+        using var output = new StringWriter();
+        try { Console.SetOut(output); Assert.Equal(0, await Program.Main(cli)); }
+        finally { Console.SetOut(stdout); }
+        using var report = JsonDocument.Parse(output.ToString());
+        var root = report.RootElement;
+        Assert.Equal(unspecified ? "unspecified" : "recorded", root.GetProperty("sourceModelStatus").GetString());
+        Assert.Equal(!unspecified, root.TryGetProperty("sourceModel", out _));
+        Assert.Equal("fixture", root.GetProperty("observedThreadModel").GetString());
+        Assert.Equal("fixture", root.GetProperty("observedThreadProvider").GetString());
     }
 
     private static async Task VerifyRestartAsync(Workspace workspace, LocalClient client, string[] cli)
@@ -89,13 +105,15 @@ public sealed class NativeExportTests
         ["id"] = record.Turn, ["status"] = "completed", ["itemsView"] = "notLoaded", ["completedAt"] = 12L
     };
 
-    private static async Task<string> StageAsync(string directory, NativeHandoff handoff)
+    private static async Task<string> StageAsync(string directory, NativeHandoff handoff, bool unspecified)
     {
         await using var lease = NativeLease.CreateNew(directory);
         await lease.PrepareFileAsync("handoff.json", StateFileMode.CreateNew, default);
         await lease.PrepareFileAsync("source-run.json", StateFileMode.CreateNew, default);
         await File.WriteAllTextAsync(Path.Combine(directory, "handoff.json"), JsonSerializer.Serialize(handoff, LocalProtocol.Json));
-        byte[] source = JsonSerializer.SerializeToUtf8Bytes(Source(handoff));
+        var record = Source(handoff);
+        if (unspecified) record["Model"] = null;
+        byte[] source = JsonSerializer.SerializeToUtf8Bytes(record);
         await File.WriteAllBytesAsync(Path.Combine(directory, "source-run.json"), source);
         return Convert.ToHexString(SHA256.HashData(source));
     }

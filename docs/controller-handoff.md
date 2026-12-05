@@ -32,7 +32,7 @@ After positive evidence, open only the replacement for fresh UUIDs. Retain an au
 Keep the original controller responsible for its pending work, results and any remaining turns that require the same native session. An operator can verify the provenance of a successfully ended, historical Codex run while its destination Local host is already running and drained. The export never starts that host, resumes the Codex thread or submits a task.
 
 1. Obtain the immutable terminal run record and its SHA-256 through the source owner's trusted channel. Stage an exact copy as `source-run.json` in a separate private, operator-owned directory outside the workspace. Keep its original bytes. Use owner-only permissions (on Linux, directory 0700 and files 0600). The SDK may create its ownership lock in this staging directory. Keep source archives and provider credentials elsewhere.
-2. Enroll a local Codex app-server socket at the fixed name `codex.sock` inside that directory, using the original operator's protected profile outside the workspace. Verify the operating-system ownership and grant on that profile before enrolling it. Bind the latest saved, completed turn and thread from a trusted native history observation. Prepare `handoff.json` in the same private directory. The fields below are synthetic. Replace paths and identifiers with the operator's own enrollment values. Use the actual source kind, provider and model reported by the enrolled endpoint.
+2. Enroll a local Codex app-server socket at the fixed name `codex.sock` inside that directory, using the original operator's protected profile outside the workspace. Verify the operating-system ownership and grant on that profile before enrolling it. Bind the latest saved, completed turn and thread from a trusted native history observation. Prepare `handoff.json` in the same private directory. The fields below are synthetic. Replace paths and identifiers with the operator's own enrollment values. Use the actual source kind, provider and model reported by the enrolled endpoint. A Codex command-line batch run identifies its source as `exec`.
 3. Inspect the intended Local owner's existing drain. Supply its exact owner and epoch. The CLI checks that the same owner is drained with no outstanding requests before and after the provider read. A stopped host or missing record refuses the export. An interrupted read can be repeated after rechecking the same generation.
 
 ```json
@@ -45,7 +45,7 @@ Keep the original controller responsible for its pending work, results and any r
   "run": "historical-run-1",
   "thread": "33333333-3333-4333-8333-333333333333",
   "turn": "44444444-4444-4444-8444-444444444444",
-  "source": "cli",
+  "source": "exec",
   "provider": "example",
   "model": "example-model"
 }
@@ -56,5 +56,7 @@ monstertacle native-export PRIVATE_DIRECTORY SOURCE_SHA256 DRAIN_EPOCH --workspa
 ```
 
 The output records two independent facts. The pinned source bytes associate a successful run with its native thread. The enrolled profile reports the observed completed tip of that thread. The source record has no native turn ID. It cannot establish that the source run produced the observed tip. Active or unrecognized observations, changes to the tip, incomplete provenance and a changed drain require investigation at the original owner. An unloaded view can conceal an active writer in a different Codex process.
+
+The terminal source record must include its model field. An explicit JSON null produces `sourceModelStatus: "unspecified"`. A recorded model must agree with the enrolled model and is returned with status `recorded`. The report separately names the model and provider observed on the thread. Codex reports the currently configured model for a loaded thread or the latest persisted model for an unloaded one. This metadata cannot identify the model used by every historical turn.
 
 A digest or export cannot transfer native write authority. Leave the old lane in control of work that needs its original thread. To start independent work after the normal custody checks and a separate operator approval, open the destination admission and submit a fresh request UUID without a predecessor. The new native conversation receives only the explicitly supplied task. Keep the report private because it contains historical identifiers.

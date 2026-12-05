@@ -18,7 +18,7 @@ internal static class NativeExport
         var handoff = enrollment.RootElement.Deserialize<NativeHandoff>(EnrollmentJson) ?? throw new InvalidDataException();
         handoff.CheckEnrollment(workspace.DirectoryPath, epoch);
         using var source = await NativeHandoff.ReadAsync(lease, "source-run.json", digest, ct);
-        handoff.VerifySource(source.RootElement);
+        string? recordedModel = handoff.VerifySource(source.RootElement);
         var client = new LocalClient(workspace);
         await VerifyDrainAsync(client, handoff, workspace, ct);
         using var codex = new CodexSocket();
@@ -32,7 +32,9 @@ internal static class NativeExport
         await VerifyDrainAsync(client, handoff, workspace, ct);
         Console.WriteLine(JsonSerializer.Serialize(new { kind = "historicalNativeRecord", workspace = workspace.TrustScope,
             handoff.Owner, handoff.Epoch, sourceRun = handoff.Run, sourceSha256 = digest.ToLowerInvariant(),
-            thread = handoff.Thread, observedCompletedTurn = handoff.Turn }, LocalProtocol.Json));
+            sourceModelStatus = recordedModel is null ? "unspecified" : "recorded", sourceModel = recordedModel,
+            observedThreadModel = handoff.Model, observedThreadProvider = handoff.Provider, thread = handoff.Thread,
+            observedCompletedTurn = handoff.Turn }, LocalProtocol.Json));
         return 0;
     }
 

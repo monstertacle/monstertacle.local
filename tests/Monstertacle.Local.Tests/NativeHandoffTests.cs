@@ -69,6 +69,9 @@ public sealed class NativeHandoffTests
             handoff with { Model = "private text" }, handoff with { Workspace = "." }, handoff with { Profile = "." }, handoff with { Profile = handoff.Workspace }];
         foreach (var other in invalid)
             Assert.Throws<InvalidDataException>(() => other.CheckEnrollment(handoff.Workspace, handoff.Epoch));
+        var missingModel = NativeExportTests.Source(handoff);
+        missingModel.Remove("Model");
+        Assert.Throws<KeyNotFoundException>(() => handoff.VerifySource(JsonSerializer.SerializeToElement(missingModel)));
         var ambiguous = NativeExportTests.Source(handoff);
         ambiguous["sEsSiOnId"] = handoff.Thread;
         Assert.Throws<ArgumentException>(() => handoff.VerifySource(JsonSerializer.SerializeToElement(ambiguous)));
