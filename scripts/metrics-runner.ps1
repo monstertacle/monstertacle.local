@@ -10,27 +10,35 @@ param(
 $ErrorActionPreference = 'Stop'
 $testProject = (Resolve-Path "$WorkspaceRoot/checkout/tests/Monstertacle.Local.Tests").Path
 $assembly = [IO.Path]::GetFullPath("$testProject/bin/Debug/$Framework/monstertacle.dll")
+$peerAssembly = [IO.Path]::GetFullPath("$WorkspaceRoot/checkout/tests/AcpPeer/bin/Debug/net11.0/AcpPeer.dll")
 $separator = [regex]::Escape([IO.Path]::DirectorySeparatorChar.ToString())
 $workspacePattern = [regex]::Escape($WorkspaceRoot) + $separator + 'mst-tests-[0-9a-f]{32}' + $separator + 'workspace with spaces'
-$windowsCommand = '^(?:"[^"]+"|\S+)\s+"?' + [regex]::Escape($assembly) + '"?(?:\s|$)'
+$windowsHostCommand = '^(?:"[^"]+"|\S+)\s+"?' + [regex]::Escape($assembly) + '"?(?:\s|$)'
 
-function Stop-FixtureHost([int] $processId, [bool] $all) {
-    try { $hostProcess = [Diagnostics.Process]::GetProcessById($processId); $null = $hostProcess.Handle }
+$escapedPeer = [regex]::Escape($peerAssembly)
+$windowsPeerCommand = '^(?:"[^"]+"|\S+)\s+(?:"' + $escapedPeer + '"|(?=\S+\s*$)' + $escapedPeer + ')\s*$'
+
+function Stop-FixtureProcess([int] $processId, [string] $scope) {
+    try { $fixtureProcess = [Diagnostics.Process]::GetProcessById($processId); $null = $fixtureProcess.Handle }
     catch [ArgumentException] { return } catch [InvalidOperationException] { return }
     try {
         # Re-read identity after acquiring a process handle, so a recycled candidate PID cannot authorize a kill.
         if ($IsWindows) {
             $candidate = Get-CimInstance Win32_Process -Filter "ProcessId = $processId AND Name = 'dotnet.exe'"
-            if (!$candidate -or $candidate.CommandLine -notmatch $windowsCommand) { return }
+            $expectedCommand = if ($scope -eq 'Peers') { $windowsPeerCommand } else { $windowsHostCommand }
+            if (!$candidate -or $candidate.CommandLine -notmatch $expectedCommand) { return }
             $workspace = if ($candidate.CommandLine -match ('\s--workspace\s+"(' + $workspacePattern + ')"\s*$')) { $Matches[1] }
         } else {
             try {
                 $command = [IO.File]::ReadAllText("/proc/$processId/cmdline").Split([char]0, [StringSplitOptions]::RemoveEmptyEntries)
             } catch [IO.IOException] { return } catch [UnauthorizedAccessException] { return }
-            if ($command.Count -lt 2 -or [IO.Path]::GetFileName($command[0]) -cne 'dotnet' -or $command[1] -cne $assembly) { return }
+            if ($command.Count -lt 2 -or [IO.Path]::GetFileName($command[0]) -cne 'dotnet') { return }
+            if ($scope -eq 'Peers') {
+                if ($command.Count -ne 2 -or $command[1] -cne $peerAssembly) { return }
+            } elseif ($command[1] -cne $assembly) { return }
             $workspace = if ($command.Count -eq 5 -and $command[3] -ceq '--workspace' -and $command[4] -cmatch ('^' + $workspacePattern + '$')) { $command[4] }
         }
-        if (!$all -and $workspace) {
+        if ($scope -eq 'OrphanHosts' -and $workspace) {
             $marker = Join-Path ([IO.Path]::GetDirectoryName($workspace)) '.testhost-pid'
             if ([IO.File]::Exists($marker)) {
                 try {
@@ -40,16 +48,19 @@ function Stop-FixtureHost([int] $processId, [bool] $all) {
                 } catch [IO.IOException] { return }
             }
         }
-        if (!$hostProcess.HasExited) { $hostProcess.Kill() }
-        if (!$hostProcess.WaitForExit(3000)) { throw "Isolated host $processId did not stop." }
-    } catch [InvalidOperationException] { } finally { $hostProcess.Dispose() }
+        if (!$fixtureProcess.HasExited) {
+            $fixtureProcess.Kill()
+            if ($scope -eq 'Peers') { Add-Content -LiteralPath $journal -Value "Stopped private ACP test peer $processId." }
+        }
+        if (!$fixtureProcess.WaitForExit(3000)) { throw "Isolated fixture process $processId did not stop." }
+    } catch [InvalidOperationException] { } finally { $fixtureProcess.Dispose() }
 }
 
-function Clear-FixtureHosts([bool] $all) {
+function Clear-FixtureProcesses([ValidateSet('OrphanHosts','AllHosts','Peers')] [string] $scope) {
     if ($IsWindows) {
         $tag = [IO.Path]::GetFileName($WorkspaceRoot)
         foreach ($candidate in Get-CimInstance Win32_Process -Filter "Name = 'dotnet.exe' AND CommandLine LIKE '%$tag%'") {
-            Stop-FixtureHost $candidate.ProcessId $all
+            Stop-FixtureProcess $candidate.ProcessId $scope
         }
         return
     }
@@ -60,19 +71,27 @@ function Clear-FixtureHosts([bool] $all) {
             if ([IO.File]::ReadAllText("$directory/comm").TrimEnd() -cne 'dotnet') { continue }
             if (![IO.File]::ReadAllText("$directory/cmdline").Contains($WorkspaceRoot, [StringComparison]::Ordinal)) { continue }
         } catch [IO.IOException] { continue } catch [UnauthorizedAccessException] { continue }
-        Stop-FixtureHost $id $all
+        Stop-FixtureProcess $id $scope
     }
 }
 
 function Remove-FixtureDirectory {
     if (!(Test-Path -LiteralPath $WorkspaceRoot)) { return }
     for ($attempt = 0; ; $attempt++) {
+        # End hosts before looking for peers they could have launched during the host scan.
+        Clear-FixtureProcesses AllHosts
+        Clear-FixtureProcesses Peers
         try {
             # Windows build outputs can carry the read-only attribute, and a just-exited testhost can hold a transient file lock.
             Remove-Item -LiteralPath $WorkspaceRoot -Recurse -Force -ErrorAction Stop
             return
         } catch {
-            if ($attempt -ge 15) { throw }
+            if ($attempt -ge 15) {
+                if ([IO.File]::Exists($peerAssembly)) {
+                    Add-Content -LiteralPath $journal -Value "ACP test assembly attributes: $([IO.File]::GetAttributes($peerAssembly)); cleanup HRESULT: $($_.Exception.HResult)."
+                }
+                throw
+            }
             Start-Sleep -Seconds 1
         }
     }
@@ -103,7 +122,7 @@ try {
     $runner = [Diagnostics.Process]::Start($start)
     while (!$runner.WaitForExit(1500)) {
         if ($controller.HasExited -or (Test-Path "$RunDirectory/stop")) { throw 'Mutation controller stopped.' }
-        Clear-FixtureHosts $false
+        Clear-FixtureProcesses OrphanHosts
     }
     $result = $runner.ExitCode
     Add-Content -LiteralPath $journal -Value "Stryker exited with code $result."
@@ -113,7 +132,6 @@ try {
 } finally {
     try {
         if ($runner -and !$runner.HasExited) { $runner.Kill($true); $runner.WaitForExit() }
-        Clear-FixtureHosts $true
         Remove-FixtureDirectory
         Add-Content -LiteralPath $journal -Value 'Private host and directory cleanup completed.'
     } catch {
