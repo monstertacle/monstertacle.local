@@ -88,20 +88,21 @@ def scoped(*args):
     return local(*args,'--workspace',workspace,'--json')
 
 
-def privacy(path, directory):
-    script = '''$ErrorActionPreference='Stop'; $p=$env:PROBE_PATH; $sid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-    $acl=Get-Acl -LiteralPath $p; $flags=if ($env:PROBE_KIND -eq 'directory') {'OICI'} else {''}
-    $acl.SetSecurityDescriptorSddlForm("O:${sid}D:P(A;${flags};FA;;;${sid})"); Set-Acl -LiteralPath $p -AclObject $acl'''
-    subprocess.run(['pwsh','-NoProfile','-Command',script],env={**env,'PROBE_PATH':str(path),'PROBE_KIND':'directory' if directory else 'file'},check=True,timeout=12)
+def prepare_route(path):
+    # Use the same published Windows state ACLs as the runtime and a long-form local path.
+    project=wd/'setup';project.mkdir()
+    (project/'setup.csproj').write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net11.0-windows</TargetFramework><OutputType>Exe</OutputType></PropertyGroup><ItemGroup><PackageReference Include="Monstertacle.Multisession.Windows" Version="0.2.0-alpha.10" /></ItemGroup></Project>',encoding='utf8')
+    (project/'Program.cs').write_text('using Monstertacle.Multisession.Windows; using Monstertacle.Multisession.Contracts; await using var lease = WindowsStateDirectoryLease.CreateNew(args[0]); await lease.PrepareFileAsync("route.json", StateFileMode.CreateNew, default);',encoding='utf8')
+    subprocess.run(['dotnet','run','--project',str(project/'setup.csproj'),'--',str(path)],check=True,timeout=60)
 
 
 exe=sys.argv[1]
 repository=pathlib.Path.cwd()
 cli=str(repository/'src/Monstertacle.Local/bin/Release/net11.0-windows/monstertacle.exe')
 peer=str(repository/'tests/AcpPeer/bin/Release/net11.0/AcpPeer.dll')
-wd=pathlib.Path(tempfile.mkdtemp(prefix='mst-wd-'))
+wd=pathlib.Path(tempfile.mkdtemp(prefix='mst-wd-',dir=os.environ['RUNNER_TEMP']))
 workspace=wd/'work'; workspace.mkdir()
-route=wd/'route'; route.mkdir()
+route=wd/'route'
 profile=wd/'profile'; profile.mkdir()
 sock=wd/'socket'/'e.sock'
 assert len(str(sock).encode()) < 108
@@ -111,7 +112,7 @@ env.update(CODEX_HOME=str(profile),MONSTERTACLE_STATE_HOME=str(wd/'source'),MONS
 model=ThreadingHTTPServer(('127.0.0.1',0),Model)
 threading.Thread(target=model.serve_forever,daemon=True).start()
 model_config=['-c','model="fixture"','-c','model_provider="fixture"','-c',f'model_providers.fixture={{name="Local",base_url="http://127.0.0.1:{model.server_port}/v1",wire_api="responses",requires_openai_auth=false}}']
-privacy(route,True)
+prepare_route(route)
 diagnostics=open(wd/'server.stderr','w',encoding='utf8')
 server=None
 seed=None
@@ -135,7 +136,7 @@ try:
     scoped('run','--id',request,'--subscription',sub,'Inspect this harmless fixture.')
     feed=scoped('events',sub,'--after','0')['feed']
     dest={k:feed[k] for k in ('installation','principal','subscription','workspace','conversation')}
-    manifest=route/'route.json';manifest.write_text(json.dumps({'destination':dest,'socket':str(sock),'feed':{'executable':cli,'arguments':['mcp','--stdio','--workspace',str(workspace),'--subscription',sub]}}),encoding='utf8');privacy(manifest,False)
+    manifest=route/'route.json';manifest.write_text(json.dumps({'destination':dest,'socket':str(sock),'feed':{'executable':cli,'arguments':['mcp','--stdio','--workspace',str(workspace),'--subscription',sub]}}),encoding='utf8')
     assert local('desktop-init',route)['state']=='initialized'
     for _ in range(15):
         result=local('desktop-step',route,expected=(0,3))
