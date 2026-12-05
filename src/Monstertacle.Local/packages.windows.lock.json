@@ -2,6 +2,17 @@
   "version": 1,
   "dependencies": {
     "net11.0-windows7.0": {
+      "Microsoft.Data.Sqlite": {
+        "type": "Direct",
+        "requested": "[10.0.14, )",
+        "resolved": "10.0.14",
+        "contentHash": "muyroan6rKrf0omZL8UF7Kw5uOGp/yBg1L/XWvkFN3WhKaNtK2IWqRZw93nIwVqjhTVDO0l4CEGhHIh+mb+sKg==",
+        "dependencies": {
+          "Microsoft.Data.Sqlite.Core": "10.0.14",
+          "SQLitePCLRaw.bundle_e_sqlite3": "2.1.13",
+          "SQLitePCLRaw.core": "2.1.13"
+        }
+      },
       "Microsoft.Extensions.Hosting": {
         "type": "Direct",
         "requested": "[11.0.0, )",
@@ -35,6 +46,16 @@
           "ModelContextProtocol.Core": "[2.4.0]"
         }
       },
+      "Monstertacle.Multisession.Checkpoints.Delivery": {
+        "type": "Direct",
+        "requested": "[0.2.0-alpha.10, )",
+        "resolved": "0.2.0-alpha.10",
+        "contentHash": "19yJLK0Woz5dkNwTg7m4b5V3RytMdPH2h6IRRBSxkceLg+3zR7zvGEkj1lu9sP092G/59XPnKmFFJFwQePYwCA==",
+        "dependencies": {
+          "Microsoft.Data.Sqlite": "10.0.14",
+          "Monstertacle.Multisession.Checkpoints": "0.2.0-alpha.10"
+        }
+      },
       "Monstertacle.Multisession.Storage.Sqlite": {
         "type": "Direct",
         "requested": "[0.2.0-alpha.10, )",
@@ -52,16 +73,6 @@
         "contentHash": "0biPPuTjZSPQgBSXXrFjCetDrLAmJnaf+2xP50Mmoi/Psay5kIg2/MptYgiG7O82bP7qzzsZqcz9LKBA9OTE+g==",
         "dependencies": {
           "Monstertacle.Multisession.Common": "0.2.0-alpha.10"
-        }
-      },
-      "Microsoft.Data.Sqlite": {
-        "type": "Transitive",
-        "resolved": "10.0.14",
-        "contentHash": "muyroan6rKrf0omZL8UF7Kw5uOGp/yBg1L/XWvkFN3WhKaNtK2IWqRZw93nIwVqjhTVDO0l4CEGhHIh+mb+sKg==",
-        "dependencies": {
-          "Microsoft.Data.Sqlite.Core": "10.0.14",
-          "SQLitePCLRaw.bundle_e_sqlite3": "2.1.13",
-          "SQLitePCLRaw.core": "2.1.13"
         }
       },
       "Microsoft.Data.Sqlite.Core": {
@@ -229,6 +240,11 @@
         "dependencies": {
           "Microsoft.Extensions.AI.Abstractions": "10.11.0"
         }
+      },
+      "Monstertacle.Multisession.Checkpoints": {
+        "type": "Transitive",
+        "resolved": "0.2.0-alpha.10",
+        "contentHash": "/Vh9cYgoZsBXdNVZvIGTKitQbUKV9iruDSfuGjxffL7isE0j/DamnEgpnFsc71nIZau6gnFq4XqSCQP41FTZQQ=="
       },
       "Monstertacle.Multisession.Common": {
         "type": "Transitive",

@@ -12,7 +12,18 @@ internal static class Program
         using var stop = new OperatorInterrupt();
         using var registration = System.Runtime.InteropServices.PosixSignalRegistration.Create(
             System.Runtime.InteropServices.PosixSignal.SIGINT, stop.Cancel);
-        try { return await InvokeAsync(CliOptions.Parse(args), stop.Token); }
+        try
+        {
+            if (args is ["archive-verify-job", var jobRoot, var jobId, ..] && args.Length <= 4)
+                return ArchiveCommand.Job(jobRoot, jobId, args.Length == 4 ? args[3] : null);
+            if (args is ["archive-verify", var jobs, var waits, var id, ..] && args.Length <= 5)
+                return ArchiveCommand.Run(jobs, waits, id, args.Length == 5 ? args[4] : null);
+            if (args is ["desktop-init" or "desktop-step", var directory])
+                return await DesktopCommand.RunAsync(args[0], directory, stop.Token);
+            if (args is ["native-export", var staging, var digest, var epoch, "--workspace", var path])
+                return await NativeExport.RunAsync(staging, digest, CliArguments.Identifier(epoch), Workspace.Open(path), stop.Token);
+            return await InvokeAsync(CliOptions.Parse(args), stop.Token);
+        }
         catch (OperationCanceledException) when (stop.Token.IsCancellationRequested) { return 130; }
         catch (ArgumentException) { Console.Error.WriteLine(CliOptions.Usage); return 2; }
         catch (Exception e) when (e is not OutOfMemoryException)
@@ -25,13 +36,13 @@ internal static class Program
         var client = new LocalClient(workspace);
         switch (options.Command)
         {
-            case "mcp": await McpEndpoint.ServeAsync(client, options.AllowRun, Console.OpenStandardInput(), Console.OpenStandardOutput(), token); return 0;
+            case "mcp": await McpEndpoint.ServeAsync(client, options.AllowRun, Console.OpenStandardInput(), Console.OpenStandardOutput(), token, options.Selection?.Subscription); return 0;
             case "host": await LocalServer.RunAsync(workspace, token); return 0;
         }
         string? input = options.Input == "-" ? await ReadTaskAsync(Console.OpenStandardInput(), token) : options.Input;
         string operation = options.Command == "watch" ? "status" : options.Command;
         if (operation == "run") Console.Error.WriteLine($"Request {options.Id:D}");
-        var reply = await client.CallAsync(new(operation, options.Id, input, options.Confirmation), token);
+        var reply = await client.CallAsync(new(operation, options.Id, input, options.Confirmation, options.After) { Selection = options.Selection }, token);
         bool wait = options.Command == "watch" || options.Command == "run" && !options.Detach;
         if (wait) reply = await WaitAsync(client, options, reply, token);
         Print(reply, options.Json);
@@ -54,7 +65,7 @@ internal static class Program
 
     private static void Print(LocalReply reply, bool json)
     {
-        if (json) Console.WriteLine(JsonSerializer.Serialize(reply, LocalProtocol.Json));
+        if (json || reply.Feed is not null || reply.Admission is not null) Console.WriteLine(JsonSerializer.Serialize(reply, LocalProtocol.Json));
         else if (!reply.Ok) Console.Error.WriteLine(reply.Error);
         else if (reply.Output is not null) Console.WriteLine(reply.Output);
         else Console.WriteLine($"{reply.Id} {reply.State} {reply.Certainty} {reply.Revision}".Trim());

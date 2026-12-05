@@ -4,5 +4,11 @@
     "subject": "Monstertacle.Local.AcpProvider",
     "sha256": "C790133238A0B559DC46FFE605091FA11CB61F6BAD2E2BD021113213D7881FE7",
     "reason": "The five measured groups implement the five lifecycle operations of ISessionProvider. NativeSessionRecoveryTests covers inspection, cancellation and binding behavior."
+  },
+  {
+    "principle": "s",
+    "subject": "Monstertacle.Local.Tests.DesktopPeer",
+    "sha256": "6A2611FB44832DC5A933B3DFE2358AAF081C614EBC01533E0FDFCAB94E0C54A5",
+    "reason": "The fixture owns the lifetime of a single enrolled test listener and supplies its saved conversation responses. DesktopDeliveryTests uses those responses for disconnects and partial history."
   }
 ]

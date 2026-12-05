@@ -6,13 +6,15 @@ namespace Monstertacle.Local;
 /// <summary>The first operator-selected command is retained across process restarts.</summary>
 internal sealed record AgentCommand(string Executable, string[] Arguments)
 {
+    public Guid? CompletionStore { get; init; }
+    private const string Name = "agent.json";
+
     internal static async Task<AgentCommand> ReadOrCreateAsync(IStateDirectoryLease directory, CancellationToken token, bool requireExisting = false)
     {
-        const string name = "agent.json";
-        string path = Path.Combine(directory.StateDirectory, name);
+        string path = Path.Combine(directory.StateDirectory, Name);
         if (File.Exists(path))
         {
-            await directory.PrepareFileAsync(name, StateFileMode.OpenExisting, token);
+            await directory.PrepareFileAsync(Name, StateFileMode.OpenExisting, token);
             using var stored = File.OpenRead(path);
             return Validate(JsonSerializer.Deserialize<AgentCommand>(stored, LocalProtocol.Json));
         }
@@ -21,20 +23,25 @@ internal sealed record AgentCommand(string Executable, string[] Arguments)
         var raw = Environment.GetEnvironmentVariable("MONSTERTACLE_ACP_ARGS");
         string[] args = raw is null ? ["acp", "--pure"] : JsonSerializer.Deserialize<string[]>(raw) ?? throw new InvalidDataException();
         var command = Validate(new(supplied, args));
-        string temporary = name + "." + Guid.NewGuid().ToString("N");
+        await command.SaveAsync(directory, false, token);
+        return command;
+    }
+
+    internal async Task SaveAsync(IStateDirectoryLease directory, bool replace, CancellationToken token)
+    {
+        string temporary = Name + "." + Guid.NewGuid().ToString("N");
         string temporaryPath = Path.Combine(directory.StateDirectory, temporary);
         await directory.PrepareFileAsync(temporary, StateFileMode.CreateNew, token);
         try
         {
             using (var file = File.OpenWrite(temporaryPath))
             {
-                JsonSerializer.Serialize(file, command, LocalProtocol.Json);
+                JsonSerializer.Serialize(file, this, LocalProtocol.Json);
                 file.Flush(true);
             }
-            File.Move(temporaryPath, path);
+            File.Move(temporaryPath, Path.Combine(directory.StateDirectory, Name), replace);
         }
         finally { File.Delete(temporaryPath); }
-        return command;
     }
 
     private static AgentCommand Validate(AgentCommand? command)

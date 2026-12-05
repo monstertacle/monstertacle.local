@@ -5,10 +5,15 @@ using System.Text.Json.Serialization;
 namespace Monstertacle.Local;
 
 internal sealed record EndConfirmation(Guid Decision, long Revision, string Reason, string Evidence);
-internal sealed record LocalRequest(string Operation, Guid Id = default, string? Input = null, EndConfirmation? Confirmation = null);
+internal sealed record LocalRequest(string Operation, Guid Id = default, string? Input = null, EndConfirmation? Confirmation = null, Guid? After = null)
+{
+    public SubscriptionAccess? Selection { get; init; }
+}
 internal sealed record LocalReply(bool Ok, Guid? Id = null, string? State = null, string? Certainty = null,
     string? Output = null, string? Sha256 = null, string? Error = null, long? Revision = null)
 {
+    public AdmissionStatus? Admission { get; init; }
+    public CompletionFeed? Feed { get; init; }
     internal static LocalReply Fail(string code) => new(false, Error: code);
     [JsonIgnore] public bool Terminal => State is not ("Queued" or "Running");
 }

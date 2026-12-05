@@ -15,7 +15,7 @@ public sealed class NativeSessionRecoveryTests
         Assert.False(provider.Capabilities.SupportsInspection);
         Assert.False(provider.Capabilities.SupportsCancellation);
         Assert.Equal(binding, await provider.ReopenAsync(session, binding, default));
-        ProviderCall call = new(session, Guid.NewGuid(), Guid.NewGuid(), "rerun", TimeSpan.FromSeconds(1), 16);
+        ProviderCall call = new(session, session.SessionId, Guid.NewGuid(), "rerun", TimeSpan.FromSeconds(1), 16);
         var replay = await provider.SendAsync(call, binding, (_, _) => throw new InvalidOperationException(), default);
         Assert.Equal(ErrorCode.SessionBlocked, replay.Error?.Code);
         var inspect = await provider.InspectAsync(session, "operation", default);
