@@ -4,11 +4,6 @@ using Monstertacle.Multisession;
 using Monstertacle.Multisession.Contracts;
 using Monstertacle.Multisession.Requests;
 using Monstertacle.Multisession.Storage.Sqlite;
-#if WINDOWS
-using NativeLease = Monstertacle.Multisession.Windows.WindowsStateDirectoryLease;
-#else
-using NativeLease = Monstertacle.Multisession.Linux.LinuxStateDirectoryLease;
-#endif
 
 namespace Monstertacle.Local;
 
@@ -16,10 +11,11 @@ internal sealed class LocalRuntime(Workspace workspace, SessionRuntime runtime) 
 {
     private const string Profile = "workspace-agent";
 
-    internal static async Task<LocalRuntime> OpenAsync(Workspace workspace, CancellationToken token)
+    internal static async Task<LocalRuntime> OpenAsync(Workspace workspace, IStateDirectoryLease directory, CancellationToken token)
     {
         string path = Path.Combine(workspace.StatePath, "runtime");
         bool existing = Directory.Exists(path);
+        var agent = new AcpProvider(await AgentCommand.ReadOrCreateAsync(directory, token, requireExisting: existing));
         var lease = existing ? NativeLease.OpenExisting(path) : NativeLease.CreateNew(path);
         ISessionStore? store = null;
         SessionRuntime? instance = null;
@@ -30,7 +26,6 @@ internal sealed class LocalRuntime(Workspace workspace, SessionRuntime runtime) 
                 MaxOutputBytes = LocalProtocol.MaxOutputBytes };
             store = existing ? await SqliteStoreFactory.OpenExistingAsync(lease, workspace.TrustScope, options, token)
                 : await SqliteStoreFactory.CreateNewAsync(lease, workspace.TrustScope, options, token);
-            var agent = new AcpProvider();
             instance = new SessionRuntime(store, lease, [new("acp", AcpProvider.Adapter, 1, agent)],
                 [new(Profile, "acp", "agent-default", ExecutionKind.AgentTask, new("1", new Dictionary<string, string>()))]);
             await instance.StartAsync(options, token);
@@ -47,23 +42,17 @@ internal sealed class LocalRuntime(Workspace workspace, SessionRuntime runtime) 
     internal async Task<LocalReply> ExecuteAsync(LocalRequest call, CancellationToken token)
     {
         if (call.Id == Guid.Empty) return LocalReply.Fail("invalid_id");
-        if (call.Operation == "run")
+        switch (call.Operation)
         {
-            if (string.IsNullOrWhiteSpace(call.Input) || Encoding.UTF8.GetByteCount(call.Input) > LocalProtocol.MaxInputBytes)
-                return LocalReply.Fail("invalid_input");
-            var submission = new SubmitRequest(call.Id, call.Input, TimeSpan.FromMinutes(30), workspace.PipeName, true);
-            var prior = await runtime.Requests.GetRequestAsync(call.Id, token);
-            if (prior is null)
-            {
-                if (await runtime.Sessions.GetSessionAsync(call.Id, token) is null)
-                    await runtime.Sessions.CreateSessionAsync(call.Id, Profile, new(workspace.DirectoryPath, workspace.PipeName), token);
-                await runtime.Requests.SubmitAsync(call.Id, submission, token);
-            }
-            else if (prior.SubmissionFingerprint != RequestSubmissionFingerprint.Compute(submission))
-                return LocalReply.Fail("request_conflict");
+            case "recovery" or "confirm-ended": return await RecoverAsync(call, token);
+            case "run":
+                var refusal = await AdmitAsync(call, token);
+                if (refusal is not null) return refusal;
+                break;
+            case "cancel": await runtime.Requests.CancelRequestAsync(call.Id, token); break;
+            case "status" or "result": break;
+            default: return LocalReply.Fail("unknown_operation");
         }
-        else if (call.Operation == "cancel") await runtime.Requests.CancelRequestAsync(call.Id, token);
-        else if (call.Operation is not ("status" or "result")) return LocalReply.Fail("unknown_operation");
         var snapshot = await runtime.Requests.GetRequestAsync(call.Id, token);
         if (snapshot is null) return LocalReply.Fail("not_found");
         string? output = null;
@@ -76,6 +65,38 @@ internal sealed class LocalRuntime(Workspace workspace, SessionRuntime runtime) 
             hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(output)));
         }
         return new(true, call.Id, snapshot.State.ToString(), snapshot.Certainty.ToString(), output, hash, snapshot.Result?.Error?.Code.ToString());
+    }
+
+    private async Task<LocalReply> RecoverAsync(LocalRequest call, CancellationToken token)
+    {
+        var target = new RecoveryTarget(RecoveryTargetKind.RequestExecution, call.Id);
+        if (call.Operation == "confirm-ended")
+        {
+            if (call.Confirmation is not { } d) return LocalReply.Fail("confirmation_required");
+            await runtime.Recovery.ResolveRecoveryAsync(new(d.Decision, target, d.Revision, RecoveryDecisionKind.ConfirmEnded,
+                d.Reason, d.Evidence), token);
+            return new(true, call.Id, "DecisionRecorded");
+        }
+        var item = await runtime.Recovery.GetRecoveryCaseAsync(target, token);
+        return item is null ? LocalReply.Fail("no_recovery_case") :
+            new(true, call.Id, item.Status.ToString(), item.Certainty.ToString(), Revision: item.Revision);
+    }
+
+    private async Task<LocalReply?> AdmitAsync(LocalRequest call, CancellationToken token)
+    {
+        if (string.IsNullOrWhiteSpace(call.Input) || Encoding.UTF8.GetByteCount(call.Input) > LocalProtocol.MaxInputBytes)
+            return LocalReply.Fail("invalid_input");
+        var submission = new SubmitRequest(call.Id, call.Input, TimeSpan.FromMinutes(30), workspace.PipeName, true);
+        var prior = await runtime.Requests.GetRequestAsync(call.Id, token);
+        if (prior is null)
+        {
+            if (await runtime.Sessions.GetSessionAsync(call.Id, token) is null)
+                await runtime.Sessions.CreateSessionAsync(call.Id, Profile, new(workspace.DirectoryPath, workspace.PipeName), token);
+            await runtime.Requests.SubmitAsync(call.Id, submission, token);
+        }
+        else if (prior.SubmissionFingerprint != RequestSubmissionFingerprint.Compute(submission))
+            return LocalReply.Fail("request_conflict");
+        return null;
     }
 
     public ValueTask DisposeAsync() => runtime.DisposeAsync();

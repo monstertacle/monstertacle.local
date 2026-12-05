@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework Condition="$([MSBuild]::IsOSPlatform('Windows'))">net11.0-windows</TargetFramework>
+    <NuGetLockFilePath Condition="$([MSBuild]::IsOSPlatform('Windows'))">packages.windows.lock.json</NuGetLockFilePath>
+    <IsTestProject>true</IsTestProject><IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" PrivateAssets="all" />
+    <PackageReference Include="coverlet.collector" Version="10.1.1" PrivateAssets="all" />
+    <ProjectReference Include="../../src/Monstertacle.Local/Monstertacle.Local.csproj"/>
+    <ProjectReference Include="../AcpPeer/AcpPeer.csproj" ReferenceOutputAssembly="false"/>
+  </ItemGroup>
+</Project>

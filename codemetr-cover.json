@@ -1,0 +1,17 @@
+{
+  "rules": {
+    "lineCoverage": 87,
+    "branchCoverage": 60,
+    "typeLineCoverage": 60,
+    "memberLineCoverage": 1,
+    "diffLineCoverage": 80,
+    "diffBranchCoverage": 60,
+    "crapScore": 30
+  },
+  "exclude": ["artifacts/**", "tests/AcpPeer/**"],
+  "unreported": "zero",
+  "test": {
+    "target": "Monstertacle.Local.slnx",
+    "configuration": "Release"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "maxCognitiveComplexity": 30,
+  "maxTypeTotalCyclomaticComplexity": 80,
+  "maxTypeLogicalLines": 240,
+  "maxExplicitStateCohesionGroups": 2,
+  "maxProjectCohesionGroups": 5,
+  "maxFanIn": 24,
+  "maxFanOut": 16,
+  "maxDuplicatedLinePercentage": 10,
+  "maxFileDuplicatedLinePercentage": 25,
+  "maxFilesWithClonesPercentage": 35,
+  "minMutationScore": 60
+}
