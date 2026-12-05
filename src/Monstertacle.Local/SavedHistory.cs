@@ -2,8 +2,9 @@ using System.Text.Json;
 
 namespace Monstertacle.Local;
 
-internal sealed class SavedHistory(string payload, string attempt)
+internal sealed class SavedHistory(string payload, DesktopPacket packet)
 {
+    internal bool ConflictingEvent { get; private set; }
     internal bool Complete { get; set; }
     internal SavedItem? Item { get; private set; }
 
@@ -27,21 +28,30 @@ internal sealed class SavedHistory(string payload, string attempt)
         var output = item.GetProperty("output");
         if (output.ValueKind != JsonValueKind.String) return true;
         string text = output.GetString()!;
-        if (text != payload) return !CarriesAttempt(text);
+        if (text != payload) return !Conflicts(text);
         var id = item.GetProperty("id").GetString();
         if (Item is not null || string.IsNullOrWhiteSpace(id) || id.Length > 128) return false;
         Item = new(turn.GetProperty("id").GetGuid().ToString(), id);
         return true;
     }
 
-    private bool CarriesAttempt(string text)
+    private bool Conflicts(string text)
     {
         try
         {
             using var doc = JsonDocument.Parse(text);
-            return doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("attempt", out var value) &&
-                value.ValueKind == JsonValueKind.String && value.GetString() == attempt;
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object) return false;
+            if (root.TryGetProperty("attempt", out var value) && value.ValueKind == JsonValueKind.String && value.GetString() == packet.Attempt)
+                return true;
+            ConflictingEvent = SameEvent(root);
+            return ConflictingEvent;
         }
         catch (JsonException) { return false; }
     }
+
+    private bool SameEvent(JsonElement root) => root.TryGetProperty("event", out var item) && item.ValueKind == JsonValueKind.Object &&
+        item.TryGetProperty("eventId", out var id) && id.ValueKind == JsonValueKind.String && id.TryGetGuid(out var eventId) &&
+        eventId == packet.Event.EventId && root.TryGetProperty("destination", out var route) && route.ValueKind == JsonValueKind.Object &&
+        route.Deserialize<DesktopIdentity>(JsonSerializerOptions.Web) == packet.Destination;
 }

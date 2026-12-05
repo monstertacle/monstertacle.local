@@ -29,9 +29,9 @@ internal sealed class CodexConversation(CodexSocket socket, Guid threadId)
         return response.GetProperty("turn").GetProperty("id").GetGuid().ToString();
     }
 
-    internal async Task<SavedHistory> InspectAsync(string payload, string attempt, bool beforeSend, CancellationToken token)
+    internal async Task<SavedHistory> InspectAsync(string payload, DesktopPacket packet, bool beforeSend, CancellationToken token)
     {
-        var snapshot = new SavedHistory(payload, attempt);
+        var snapshot = new SavedHistory(payload, packet);
         string? cursor = null;
         // Reserve an extra page for the destination turn when checking capacity before a send.
         int pages = beforeSend ? 15 : 16;
