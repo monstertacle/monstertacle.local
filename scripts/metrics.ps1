@@ -102,6 +102,7 @@ function Test-Structure([string[]] $sources) {
         if (!$binding.bindingComplete -or $binding.context -ne 'project' -or $binding.coveredFiles -ne $sources.Count -or
             $binding.compilationErrors -or $binding.violationObservations) { $problems.Add("Incomplete or violating SOLID $principle evidence.") }
     }
+    & "$PSScriptRoot/metrics-solid.ps1" -Report $traits -DecisionsFile (Join-Path $root 'codemetr-solid-reviews.json')
     $clones = $traits.duplication
     if ($clones.corpusFileCount -ne $sources.Count -or !$clones.lineDuplication.eligibleLines -or $clones.unparsedFiles.Count -or
         $clones.inactiveFiles.Count -or $clones.lineDuplication.percentage -gt $limits.maxDuplicatedLinePercentage -or

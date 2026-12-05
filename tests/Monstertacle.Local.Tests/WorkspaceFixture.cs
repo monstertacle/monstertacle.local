@@ -4,7 +4,8 @@ namespace Monstertacle.Local.Tests;
 
 internal sealed class WorkspaceFixture : IDisposable
 {
-    internal string Root { get; } = Path.Combine(Path.GetTempPath(), "mst-tests-" + Guid.NewGuid().ToString("N"));
+    internal string Root { get; } = Path.Combine(
+        Environment.GetEnvironmentVariable("MONSTERTACLE_TEST_ROOT") ?? Path.GetTempPath(), "mst-tests-" + Guid.NewGuid().ToString("N"));
     internal string DirectoryPath => Path.Combine(Root, "workspace with spaces");
     internal Workspace Workspace => Workspace.Open(DirectoryPath);
     private readonly Dictionary<string,string?> previous = [];
@@ -12,6 +13,8 @@ internal sealed class WorkspaceFixture : IDisposable
     internal WorkspaceFixture()
     {
         Directory.CreateDirectory(DirectoryPath);
+        if (Environment.GetEnvironmentVariable("MONSTERTACLE_TEST_ROOT") is not null)
+            File.WriteAllText(Path.Combine(Root, ".testhost-pid"), Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
         Set("MONSTERTACLE_STATE_HOME", Path.Combine(Root, "state"));
         string dotnet = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ??
             (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator).Select(p => Path.Combine(p, OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet")).First(File.Exists);

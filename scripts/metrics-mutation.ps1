@@ -9,12 +9,39 @@ $limits = Get-Content -Raw (Join-Path $root 'codemetr-indicators.json') | Conver
 # A unique destination ensures an interrupted runner can never reuse an old score.
 $run = Join-Path $OutputDirectory ('mutation/' + [guid]::NewGuid().ToString('N'))
 $framework = if ($IsWindows) { 'net11.0-windows' } else { 'net11.0' }
-Push-Location "$root/tests/Monstertacle.Local.Tests"
+$null = [IO.Directory]::CreateDirectory($run)
+$workspaces = [IO.Directory]::CreateTempSubdirectory('mst-mut-').FullName
+$controller = [Diagnostics.Process]::GetCurrentProcess()
+$started = $controller.StartTime.ToUniversalTime().Ticks
+$shell = $controller.MainModule.FileName
+$start = [Diagnostics.ProcessStartInfo]::new($shell)
+$start.UseShellExecute = $false
+$start.CreateNoWindow = $true
+if ($IsLinux) {
+    # Keep the supervisor alive when the interactive foreground process group receives Ctrl-C.
+    $start.FileName = (Get-Command setsid -CommandType Application | Select-Object -First 1).Source
+    $start.ArgumentList.Add('--wait')
+    $start.ArgumentList.Add($shell)
+    $started = (([IO.File]::ReadAllText("/proc/$PID/stat") -replace '^.*\) ', '') -split ' ')[19]
+}
+foreach ($arg in @('-NoProfile','-NonInteractive','-File',"$PSScriptRoot/metrics-runner.ps1",'-ControllerId',$PID,
+        '-ControllerStart',$started,'-RunDirectory',$run,
+        '-WorkspaceRoot',$workspaces,'-Framework',$framework,'-Minimum',$limits.minMutationScore)) {
+    $start.ArgumentList.Add([string]$arg)
+}
+$supervisor = $null
 try {
-    dotnet tool run dotnet-stryker -- --project Monstertacle.Local.csproj --target-framework $framework `
-        --reporter Json --output $run --concurrency 4 --break-at $limits.minMutationScore --break-on-initial-test-failure
-    $runnerCode = $LASTEXITCODE
-} finally { Pop-Location }
+    $supervisor = [Diagnostics.Process]::Start($start)
+    while (!$supervisor.WaitForExit(500)) { }
+    $runnerCode = $supervisor.ExitCode
+} finally {
+    [IO.File]::WriteAllText("$run/stop", '')
+    if ($supervisor) {
+        if (!$supervisor.WaitForExit(30000)) { throw 'Mutation supervisor is still cleaning up its private workspaces.' }
+        $supervisor.Dispose()
+    } elseif ([IO.Directory]::Exists($workspaces)) { [IO.Directory]::Delete($workspaces) }
+    $controller.Dispose()
+}
 $raw = Join-Path $run 'reports/mutation-report.json'
 if (!(Test-Path $raw -PathType Leaf)) { throw "Stryker produced no mutation report (exit $runnerCode)." }
 $evidence = Get-Content -Raw $raw | ConvertFrom-Json -AsHashtable -Depth 100
