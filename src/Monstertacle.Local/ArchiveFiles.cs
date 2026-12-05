@@ -24,9 +24,7 @@ internal sealed class ArchiveFiles
     internal byte[] Read(string file, int maximum)
     {
         string path = Path.Combine(directory, file);
-        if ((File.GetAttributes(path) & (FileAttributes.Directory | FileAttributes.ReparsePoint | FileAttributes.Device)) != 0)
-            throw new InvalidDataException();
-        using var handle = OperatingSystem.IsLinux() ? LinuxArchiveFile.Open(path) : File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var handle = OpenReadHandle(path);
         using var input = new FileStream(handle, FileAccess.Read);
         long length = input.Length;
         if (length > maximum) throw new InvalidDataException();
@@ -37,10 +35,7 @@ internal sealed class ArchiveFiles
     }
 
     internal JsonElement Record(string file, int maximum = 131072) => ArchiveProof.Json(Read(file, maximum));
-}
 
-internal static class LinuxArchiveFile
-{
     private const int NoFollowNonblockingCloseOnExec = 0x20000 | 0x800 | 0x80000;
     private const int EmptyPath = 0x1000;
     private const uint FileType = 1;
@@ -59,8 +54,11 @@ internal static class LinuxArchiveFile
     [DllImport("libc", EntryPoint = "statx", SetLastError = true)]
     private static extern int Inspect(int fd, [MarshalAs(UnmanagedType.LPUTF8Str)] string path, int flags, uint mask, out Statx stat);
 
-    internal static SafeFileHandle Open(string path)
+    private static SafeFileHandle OpenReadHandle(string path)
     {
+        if ((File.GetAttributes(path) & (FileAttributes.Directory | FileAttributes.ReparsePoint | FileAttributes.Device)) != 0)
+            throw new InvalidDataException();
+        if (!OperatingSystem.IsLinux()) return File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         int fd = OpenFile(path, NoFollowNonblockingCloseOnExec);
         if (fd < 0) throw new IOException("The archive file is unavailable.");
         var handle = new SafeFileHandle(fd, ownsHandle: true);

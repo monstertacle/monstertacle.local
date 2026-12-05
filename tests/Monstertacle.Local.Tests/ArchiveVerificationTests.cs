@@ -55,6 +55,7 @@ public sealed class ArchiveVerificationTests
     [InlineData("receipt")]
     [InlineData("anchor")]
     [InlineData("missing")]
+    [InlineData("directory")]
     [InlineData("too-large")]
     public async Task CorruptOrUnboundEvidenceYieldsNoReceipt(string fault)
     {
@@ -80,6 +81,11 @@ public sealed class ArchiveVerificationTests
     {
         switch (fault)
         {
+            case "directory":
+                string blob = Path.Combine(sample.Child, "artifact-0.bin");
+                File.Delete(blob);
+                Directory.CreateDirectory(blob);
+                break;
             case "manifest": ArchiveSample.Edit(sample.Child, "manifest.bin", node => node["jobId"] = "elsewhere"); break;
             case "owner": ArchiveSample.Edit(sample.Child, "job.json", node => node["parentConfigDigest"] = new string('D', 64)); break;
             case "identity": ArchiveSample.Edit(sample.Child, "job.json", node => node["request"]!["id"] = "elsewhere"); break;
