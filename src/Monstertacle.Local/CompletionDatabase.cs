@@ -30,21 +30,25 @@ internal sealed class CompletionDatabase(string connectionString)
 
     private void Initialize(Guid identity) => Write("""
         BEGIN;
-        CREATE TABLE owner(version INTEGER PRIMARY KEY, ledger TEXT NOT NULL);
+        CREATE TABLE owner(version INTEGER PRIMARY KEY, ledger TEXT NOT NULL, drain TEXT);
         CREATE TABLE routes(
             id TEXT PRIMARY KEY, installation TEXT NOT NULL, principal TEXT NOT NULL,
             conversation TEXT NOT NULL, revoked INTEGER NOT NULL DEFAULT 0);
         CREATE TABLE intents(
             request TEXT PRIMARY KEY, route TEXT NOT NULL, fingerprint TEXT NOT NULL, event TEXT UNIQUE NOT NULL,
             cursor INTEGER, state TEXT, certainty TEXT, sha TEXT, UNIQUE(route,cursor));
-        INSERT INTO owner(version,ledger) VALUES(1,$identity);
+        INSERT INTO owner(version,ledger) VALUES(2,$identity);
         COMMIT;
         """, ("$identity", identity));
 
     private void VerifyIdentity(Guid expected)
     {
-        var ids = Query("SELECT ledger FROM owner WHERE version=1", row => row.GetGuid(0));
-        if (!ids.SequenceEqual([expected])) throw new InvalidDataException("Completion ledger identity does not match its owner.");
+        var owners = Query("SELECT version,ledger FROM owner", row => (Version: row.GetInt32(0), Id: row.GetGuid(1)));
+        if (owners.Count != 1 || owners[0].Id != expected || owners[0].Version is not (1 or 2))
+            throw new InvalidDataException("Completion ledger identity or schema does not match its owner.");
+        if (owners[0].Version == 1)
+            Write("BEGIN; ALTER TABLE owner ADD COLUMN drain TEXT; UPDATE owner SET version=2 WHERE version=1; COMMIT;");
+        Query<Guid?>("SELECT drain FROM owner", row => row.IsDBNull(0) ? null : row.GetGuid(0));
         // Prepare the full persisted projection, including on an empty or fully revoked workspace.
         Query("""
             SELECT routes.id,installation,principal,conversation,revoked,request,route,fingerprint,event,cursor,state,certainty,sha

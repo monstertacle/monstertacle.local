@@ -54,7 +54,7 @@ internal static class Program
 
     private static void Print(LocalReply reply, bool json)
     {
-        if (json || reply.Feed is not null) Console.WriteLine(JsonSerializer.Serialize(reply, LocalProtocol.Json));
+        if (json || reply.Feed is not null || reply.Admission is not null) Console.WriteLine(JsonSerializer.Serialize(reply, LocalProtocol.Json));
         else if (!reply.Ok) Console.Error.WriteLine(reply.Error);
         else if (reply.Output is not null) Console.WriteLine(reply.Output);
         else Console.WriteLine($"{reply.Id} {reply.State} {reply.Certainty} {reply.Revision}".Trim());

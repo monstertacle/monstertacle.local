@@ -6,7 +6,7 @@ using Monstertacle.Multisession.Storage.Sqlite;
 
 namespace Monstertacle.Local;
 
-internal sealed class LocalRuntime(Workspace workspace, SessionRuntime runtime, CompletionSource completions) : IAsyncDisposable
+internal sealed class LocalRuntime(Workspace workspace, SessionRuntime runtime, CompletionSource completions, WorkspaceDrain drain) : IAsyncDisposable
 {
     private const string Profile = "workspace-agent";
 
@@ -30,7 +30,7 @@ internal sealed class LocalRuntime(Workspace workspace, SessionRuntime runtime, 
             instance = new SessionRuntime(store, lease, [new("acp", AcpProvider.Adapter, 1, agent)],
                 [new(Profile, "acp", "agent-default", ExecutionKind.AgentTask, new("1", new Dictionary<string, string>()))]);
             await instance.StartAsync(options, token);
-            return new(workspace, instance, new(database, workspace.TrustScope));
+            return new(workspace, instance, new(database, workspace.TrustScope), new(database, store, workspace.TrustScope));
         }
         catch
         {
@@ -42,6 +42,7 @@ internal sealed class LocalRuntime(Workspace workspace, SessionRuntime runtime, 
 
     internal async Task<LocalReply> ExecuteAsync(LocalRequest call, CancellationToken token)
     {
+        if (call.Operation is "admission" or "drain" or "resume-admission") return await drain.ExecuteAsync(call, token);
         if (call.Id == Guid.Empty) return LocalReply.Fail("invalid_id");
         switch (call.Operation)
         {
@@ -93,6 +94,8 @@ internal sealed class LocalRuntime(Workspace workspace, SessionRuntime runtime, 
         var submission = new SubmitRequest(call.Id, call.Input, TimeSpan.FromMinutes(30), workspace.PipeName, true);
         var prior = await runtime.Requests.GetRequestAsync(call.Id, token);
         string fingerprint = RequestSubmissionFingerprint.Compute(submission);
+        if (prior is null && drain.IsDraining)
+            return LocalReply.Fail(call.Selection is null ? "workspace_drained" : SubscriptionRegistry.Denied);
         var bindingError = completions.Bind(call, fingerprint, prior is not null);
         if (bindingError is not null) return bindingError;
         if (prior is null)

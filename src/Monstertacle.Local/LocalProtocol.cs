@@ -12,6 +12,7 @@ internal sealed record LocalRequest(string Operation, Guid Id = default, string?
 internal sealed record LocalReply(bool Ok, Guid? Id = null, string? State = null, string? Certainty = null,
     string? Output = null, string? Sha256 = null, string? Error = null, long? Revision = null)
 {
+    public AdmissionStatus? Admission { get; init; }
     public CompletionFeed? Feed { get; init; }
     internal static LocalReply Fail(string code) => new(false, Error: code);
     [JsonIgnore] public bool Terminal => State is not ("Queued" or "Running");

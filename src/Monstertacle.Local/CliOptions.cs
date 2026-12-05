@@ -13,6 +13,8 @@ internal sealed record CliOptions(string Command, string WorkspacePath, Guid Id,
         monstertacle enroll SUBSCRIPTION INSTALLATION PRINCIPAL CONVERSATION [--workspace DIR] [--json]
         monstertacle events SUBSCRIPTION [--after CURSOR] [--workspace DIR] [--json]
         monstertacle revoke SUBSCRIPTION [--workspace DIR] [--json]
+        monstertacle drain|admission [--workspace DIR] [--json]
+        monstertacle resume-admission DRAIN_EPOCH [--workspace DIR] [--json]
         monstertacle host|host-stop [--workspace DIR]
         Use '-' as TASK to read private task text from stdin. Save the UUID before a retry.
         """;
@@ -42,8 +44,8 @@ internal sealed record CliOptions(string Command, string WorkspacePath, Guid Id,
                 id = CliArguments.Identifier(fields.Positionals[0]);
                 confirmation = fields.Confirmation();
                 break;
-            case "host" or "host-stop": fields.Require(0); break;
-            case "watch" or "status" or "result" or "cancel" or "recovery":
+            case "host" or "host-stop" or "drain" or "admission": fields.Require(0); break;
+            case "watch" or "status" or "result" or "cancel" or "recovery" or "resume-admission":
                 fields.Require(1);
                 id = CliArguments.Identifier(fields.Positionals[0]);
                 break;
