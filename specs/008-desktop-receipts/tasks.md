@@ -5,4 +5,4 @@
 - [x] Test restart, lost receipt, duplicate or wrong items, unavailable destinations and grant changes.
 - [x] Exercise the public entry point with a real isolated Codex app server and synthetic model.
 - [x] Run the Linux structure, SOLID and coverage gates and address independent runtime and measurement findings.
-- [ ] Qualify native CI and mutation against the merge candidate.
+- [x] Qualify native CI and mutation against the merge candidate. See the [v0.2.0 qualification evidence](plan.md#runtime-qualification).
