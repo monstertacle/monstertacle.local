@@ -12,12 +12,22 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+      - name: Check out the exact product revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 28d09c60c8907a48937e9660f57c4dc3bf028f83
+          path: candidate
+          persist-credentials: false
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
         with:
-          global-json-file: global.json
+          global-json-file: candidate/global.json
       - name: Build the release candidate with its locked graph
-        run: dotnet build -c Release -p:RestoreLockedMode=true
+        working-directory: candidate
+        run: |
+          git rev-parse HEAD
+          dotnet build -c Release -p:RestoreLockedMode=true
       - name: Verify the released app server and exercise a private desktop
+        working-directory: candidate
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -28,5 +38,5 @@ jobs:
           Expand-Archive -LiteralPath $zip -DestinationPath $bin
           $codex = Get-ChildItem -LiteralPath $bin -Recurse -Filter '*.exe' | Where-Object { (Get-FileHash $_.FullName).Hash -eq 'cc6fd93677861a13631a4229bdffa111179779f781897b33998bb630469b91ff' } | Select-Object -First 1
           if (!$codex) { throw 'Missing verified Windows app server' }
-          python .github/probes/windows-desktop.py $codex.FullName
+          python ../.github/probes/windows-desktop.py $codex.FullName
           exit $LASTEXITCODE
