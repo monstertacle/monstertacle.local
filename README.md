@@ -46,6 +46,9 @@ Generate each ID once and retain it. On a full-workspace write-enabled MCP bridg
 
 ## Access from another client
 
+For a complete example using Codex as the client or the workspace agent, see
+[Use Monstertacle.Local with Codex](docs/codex.md).
+
 For local stdio MCP, configure the command and arguments as an array:
 
 ```json
