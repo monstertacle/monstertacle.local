@@ -22,7 +22,7 @@ internal sealed class LocalClient(Workspace workspace)
                 if (!started)
                 {
                     if (request.Operation == "host-stop" && !await workspace.HostOwnsStateAsync()) return new(true, State: "Stopped");
-                    if (request.Operation is not ("run" or "host-stop") && !Directory.Exists(workspace.StatePath))
+                    if (request.Operation is not ("run" or "enroll" or "host-stop") && !Directory.Exists(workspace.StatePath))
                         return LocalReply.Fail("not_found");
                     if (request.Operation != "host-stop") StartDetached();
                     started = true;
