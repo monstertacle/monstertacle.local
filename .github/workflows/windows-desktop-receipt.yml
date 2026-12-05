@@ -1,0 +1,32 @@
+name: Qualify the enrolled Windows desktop socket
+on:
+  push:
+    branches: [qualification/windows-desktop-receipt-0174]
+permissions:
+  contents: read
+jobs:
+  saved-receipt:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          global-json-file: global.json
+      - name: Build the release candidate with its locked graph
+        run: dotnet build -c Release -p:RestoreLockedMode=true
+      - name: Verify the released app server and exercise a private desktop
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = Join-Path $env:RUNNER_TEMP 'app-server.zip'
+          curl.exe -fsSL --retry 3 'https://github.com/openai/codex/releases/download/rust-v0.174.0/codex-app-server-x86_64-pc-windows-msvc.exe.zip' -o $zip
+          if ($LASTEXITCODE -or (Get-FileHash $zip).Hash -ne 'f77356e44660c0fb717cfe432bf0de420249a4ec934e3ce71cdbbcc40ecbf8bd') { throw 'Release archive verification failed' }
+          $bin = Join-Path $env:RUNNER_TEMP 'app-server'
+          Expand-Archive -LiteralPath $zip -DestinationPath $bin
+          $codex = Get-ChildItem -LiteralPath $bin -Recurse -Filter '*.exe' | Where-Object { (Get-FileHash $_.FullName).Hash -eq 'cc6fd93677861a13631a4229bdffa111179779f781897b33998bb630469b91ff' } | Select-Object -First 1
+          if (!$codex) { throw 'Missing verified Windows app server' }
+          python .github/probes/windows-desktop.py $codex.FullName
+          exit $LASTEXITCODE
