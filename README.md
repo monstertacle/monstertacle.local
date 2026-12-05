@@ -65,3 +65,5 @@ For a signed-in desktop with an operator-enrolled Codex app-server socket, `desk
 ## Development
 
 Activate the staged secret check with `git config core.hooksPath .githooks` and install the pinned Gitleaks version. See [quality and security](docs/quality.md), the [constitution](.specify/memory/constitution.md) and the [feature specifications](specs). The package is licensed under the [MIT license](LICENSE).
+
+Operators can [verify sealed historical receipts](docs/historical-receipts.md) locally after retiring a previous controller.
