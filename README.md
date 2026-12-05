@@ -4,7 +4,7 @@ Run an agent task in a trusted working directory, leave the terminal, then retri
 
 ## Install
 
-Native CI builds self-contained **Linux x64** and **Windows x64** archives. Download the matching artifact from a successful [qualification run](https://github.com/monstertacle/monstertacle.local/actions/workflows/qualify.yml), unzip the Actions download, verify the archive digest and extract the entire tarball into its own directory. Add that directory to PATH. On Linux use `sha256sum -c monstertacle-linux-x64.sha256`. On Windows use `Get-FileHash -Algorithm SHA256 monstertacle-win-x64.tar.gz` and compare the digest with the downloaded checksum. Install and configure an ACP-capable executable separately.
+Download the self-contained **Linux x64** or **Windows x64** archive and its checksum from [Releases](https://github.com/monstertacle/monstertacle.local/releases). CI also retains both archives in each successful [qualification run](https://github.com/monstertacle/monstertacle.local/actions/workflows/qualify.yml). Verify the archive digest and extract the entire tarball into its own directory. Add that directory to PATH. On Linux use `sha256sum -c monstertacle-linux-x64.sha256`. On Windows use `Get-FileHash -Algorithm SHA256 monstertacle-win-x64.tar.gz` and compare the digest with the downloaded checksum. Install and configure an ACP-capable executable separately.
 
 To build from source, install the SDK in `global.json`, PowerShell 7 and run `pwsh -File scripts/qualify.ps1`. The resulting executable is `artifacts/local/monstertacle` on Linux or `artifacts/local/monstertacle.exe` on Windows. The build downloads released dependencies from NuGet.org.
 

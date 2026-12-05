@@ -16,8 +16,11 @@ $server = Start-Job -ArgumentList $port,$root -ScriptBlock {
   $listener.Prefixes.Add("http://127.0.0.1:$port/")
   $listener.Start()
   [IO.File]::WriteAllText((Join-Path $root 'ready'),'ready')
-  while ($true) {
-    $request = $listener.GetContext()
+  $stopFile = Join-Path $root 'stop'
+  try { while (!(Test-Path $stopFile)) {
+    $pending = $listener.GetContextAsync()
+    while (!$pending.Wait(250)) { if (Test-Path $stopFile) { return } }
+    $request = $pending.GetAwaiter().GetResult()
     $response = $request.Response
     if ($request.Request.Url.AbsolutePath -ne '/v1/chat/completions') { $response.StatusCode=404; $response.Close(); continue }
     $reader = [IO.StreamReader]::new($request.Request.InputStream)
@@ -39,7 +42,7 @@ $server = Start-Job -ArgumentList $port,$root -ScriptBlock {
     $response.ContentLength64 = $bytes.Length
     $response.OutputStream.Write($bytes)
     $response.Close()
-  }
+  } } finally { $listener.Close() }
 }
 $settings = @{
   model='fixture/fixture';small_model='fixture/fixture';share='disabled';enabled_providers=@('fixture')
@@ -61,7 +64,7 @@ function Invoke-Isolated([string[]]$Arguments) {
   try {
     $line=$p.StandardOutput.ReadToEndAsync()
     if (!$p.WaitForExit(60000)) { $p.Kill($true); throw 'OpenCode qualification timed out' }
-    $text=$line.GetAwaiter().GetResult()
+    $text=$line.WaitAsync([TimeSpan]::FromSeconds(5)).GetAwaiter().GetResult()
     if ($p.ExitCode -ne 0) { throw "Local client failed: $text" }
     return $text | ConvertFrom-Json
   } finally { $p.Dispose() }
@@ -74,7 +77,8 @@ try {
   Write-Output 'PASS actual OpenCode ACP, local model fixture and confirmed workspace result'
 } finally {
   try { Invoke-Isolated @('host-stop') | Out-Null } finally {
-    Stop-Job $server
+    [IO.File]::WriteAllText((Join-Path $root 'stop'),'stop')
+    if (!(Wait-Job $server -Timeout 8)) { Stop-Job $server }
     Remove-Job $server -Force
     Remove-Item -Recurse -Force $root
   }

@@ -25,7 +25,7 @@ The native Actions matrix builds and tests the published entry point, including 
 
 ## Secrets and contribution
 
-Install Gitleaks 8.30.1 and activate `git config core.hooksPath .githooks`. The hook scans staged content, rejects private state and credential paths, and runs the quality gate for changes to C# or its measurement rules. CI scans Git history with redacted output. Provider credentials stay in their protected native configuration. Publish only native archives, hashes and qualification reports. The CI identity receives read-only repository permissions.
+Install Gitleaks 8.30.1 and activate `git config core.hooksPath .githooks`. The hook scans staged content, rejects private state and credential paths, and runs the quality gate on the working tree for changes to C# or its measurement rules. Branch protection checks the committed tree on both platforms. CI scans Git history with redacted output. Provider credentials stay in their protected native configuration. Publish only native archives, hashes and qualification reports. The CI identity receives read-only repository permissions.
 
 ## Critical review
 
