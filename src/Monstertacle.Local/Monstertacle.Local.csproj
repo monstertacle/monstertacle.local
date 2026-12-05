@@ -11,6 +11,8 @@
     <None Include="../../LICENSE" Link="LICENSE" CopyToPublishDirectory="PreserveNewest"/>
     <None Include="../../scripts/switch-workspace-owner.ps1" Link="scripts/switch-workspace-owner.ps1" CopyToPublishDirectory="PreserveNewest"/>
     <None Include="../../docs/*.md" Link="docs/%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest"/>
+    <None Include="../../specs/008-desktop-receipts/plan.md" Link="specs/008-desktop-receipts/plan.md" CopyToPublishDirectory="PreserveNewest"/>
+    <None Include="../../codemetr*.json" Link="%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest"/>
     <InternalsVisibleTo Include="Monstertacle.Local.Tests"/>
     <Using Alias="NativeLease" Include="Monstertacle.Multisession.Windows.WindowsStateDirectoryLease" Condition="'$(TargetFramework)' == 'net11.0-windows'" />
     <Using Alias="NativeLease" Include="Monstertacle.Multisession.Linux.LinuxStateDirectoryLease" Condition="'$(TargetFramework)' == 'net11.0'" />
