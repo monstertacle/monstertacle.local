@@ -10,13 +10,14 @@ internal sealed class CodexSocket : IDisposable
     private readonly byte[] buffer = new byte[8192];
     private int sequence;
 
-    internal async Task ConnectAsync(string path, CancellationToken token)
+    internal async Task<JsonElement> ConnectAsync(string path, CancellationToken token)
     {
         using var transport = new HttpMessageInvoker(new SocketsHttpHandler { AllowAutoRedirect = false, UseProxy = false,
             UseCookies = false, ConnectCallback = (_, ct) => ConnectUnixAsync(path, ct) });
         await socket.ConnectAsync(new Uri("ws://localhost/"), transport, token);
-        await CallAsync("initialize", new { clientInfo = new { name = "monstertacle_local", version = "1" } }, token);
+        var hello = await CallAsync("initialize", new { clientInfo = new { name = "monstertacle_local", version = "1" } }, token);
         await SendAsync(new { method = "initialized" }, token);
+        return hello;
     }
 
     private static async ValueTask<Stream> ConnectUnixAsync(string path, CancellationToken token)

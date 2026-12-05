@@ -14,8 +14,7 @@ internal sealed record Workspace(string DirectoryPath, string StatePath, string 
         if (!Path.IsPathFullyQualified(storage)) throw new ArgumentException("State home must be absolute.");
         // Resolve existing ancestors before checking the boundary, including workspace symlink aliases.
         storage = CanonicalDirectory(storage, requireExists: false);
-        var relative = Path.GetRelativePath(directory, storage);
-        if (!Path.IsPathFullyQualified(relative) && relative != ".." && !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+        if (!IsOutside(directory, storage))
             throw new ArgumentException("Choose a state directory outside the workspace.");
         string key = OperatingSystem.IsWindows() ? directory.ToUpperInvariant() : directory;
         byte[] digest = SHA256.HashData(Encoding.UTF8.GetBytes(key));
@@ -25,7 +24,13 @@ internal sealed record Workspace(string DirectoryPath, string StatePath, string 
         return new(directory, statePath, "mst-local-" + Convert.ToHexStringLower(endpoint)[..40], new Guid(digest.AsSpan(0, 16)));
     }
 
-    private static string CanonicalDirectory(string path, bool requireExists = true)
+    internal static bool IsOutside(string directory, string path)
+    {
+        var relative = Path.GetRelativePath(directory, path);
+        return Path.IsPathFullyQualified(relative) || relative == ".." || relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal);
+    }
+
+    internal static string CanonicalDirectory(string path, bool requireExists = true)
     {
         var full = Path.GetFullPath(path);
         var current = Path.GetPathRoot(full)!;

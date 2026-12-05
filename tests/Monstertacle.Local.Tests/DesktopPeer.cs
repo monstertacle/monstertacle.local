@@ -1,15 +1,10 @@
-using System.Net.WebSockets;
 using System.Text.Json;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Logging;
 
 namespace Monstertacle.Local.Tests;
 
 internal sealed class DesktopPeer : IAsyncDisposable
 {
-    private readonly WebApplication application;
+    private readonly CodexTestSocket listener;
     internal string SocketPath { get; } = Path.Combine(Path.GetTempPath(), "ms-" + Guid.NewGuid().ToString("N")[..10]);
     internal Guid Turn { get; } = Guid.NewGuid();
     internal List<string> Sent { get; } = [];
@@ -23,41 +18,11 @@ internal sealed class DesktopPeer : IAsyncDisposable
 
     internal DesktopPeer(Guid thread)
     {
-        var builder = WebApplication.CreateSlimBuilder();
-        builder.Logging.ClearProviders();
         this.thread = thread;
-        builder.WebHost.ConfigureKestrel(options => options.ListenUnixSocket(SocketPath));
-        application = builder.Build();
+        listener = new(SocketPath, Respond);
     }
 
-    internal async Task StartAsync()
-    {
-        application.UseWebSockets();
-        application.Run(HandleAsync);
-        await application.StartAsync();
-    }
-
-    private async Task HandleAsync(HttpContext context)
-    {
-        using var socket = await context.WebSockets.AcceptWebSocketAsync();
-        byte[] buffer = new byte[16384];
-        try
-        {
-            while (socket.State == WebSocketState.Open)
-            {
-                var frame = await socket.ReceiveAsync(buffer.AsMemory(), context.RequestAborted);
-                if (frame.MessageType != WebSocketMessageType.Text) return;
-                using var doc = JsonDocument.Parse(buffer.AsMemory(0, frame.Count));
-                var request = doc.RootElement;
-                if (!request.TryGetProperty("id", out var id)) continue;
-                var result = Respond(request.GetProperty("method").GetString(), request.GetProperty("params"));
-                if (result is null) { socket.Abort(); return; }
-                var response = JsonSerializer.SerializeToUtf8Bytes(new { id, result });
-                await socket.SendAsync(response.AsMemory(), WebSocketMessageType.Text, true, context.RequestAborted);
-            }
-        }
-        catch (Exception e) when (e is WebSocketException or OperationCanceledException or IOException) { }
-    }
+    internal Task StartAsync() => listener.StartAsync();
 
     private object? Respond(string? method, JsonElement args)
     {
@@ -94,9 +59,5 @@ internal sealed class DesktopPeer : IAsyncDisposable
         return new { nextCursor = (string?)null, data = new[] { new { id = Turn, itemsView = "full", items = outputs } } };
     }
 
-    public async ValueTask DisposeAsync()
-    {
-        await application.DisposeAsync();
-        File.Delete(SocketPath);
-    }
+    public ValueTask DisposeAsync() => listener.DisposeAsync();
 }

@@ -18,6 +18,7 @@ internal sealed record CliOptions(string Command, string WorkspacePath, Guid Id,
         monstertacle desktop-init|desktop-step PRIVATE_ROUTE_DIRECTORY
         monstertacle archive-verify-job JOBS_DIR JOB_ID [EXPECTED_MANIFEST_SHA256]
         monstertacle archive-verify JOBS_DIR WAITS_DIR WAIT_ID [EXPECTED_RECEIPT_SHA256]
+        monstertacle native-export PRIVATE_DIRECTORY SOURCE_SHA256 DRAIN_EPOCH --workspace DIR
         monstertacle host|host-stop [--workspace DIR]
         Use '-' as TASK to read private task text from stdin. Save the UUID before a retry.
         """;
