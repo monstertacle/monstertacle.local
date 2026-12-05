@@ -1,9 +1,9 @@
 namespace Monstertacle.Local;
 
-internal sealed record CliOptions(string Command, string WorkspacePath, Guid Id, string? Input, bool Json, bool Detach, bool AllowRun, EndConfirmation? Confirmation)
+internal sealed record CliOptions(string Command, string WorkspacePath, Guid Id, string? Input, bool Json, bool Detach, bool AllowRun, EndConfirmation? Confirmation, Guid? After = null)
 {
     internal const string Usage = """
-        monstertacle run [--workspace DIR] [--id UUID] [--detach] [--json] TASK
+        monstertacle run [--workspace DIR] [--id UUID] [--after PREVIOUS_UUID] [--detach] [--json] TASK
         monstertacle status|watch|result|cancel UUID [--workspace DIR] [--json]
         monstertacle recovery UUID [--workspace DIR] [--json]
         monstertacle confirm-ended UUID --revision N --decision UUID --reason TEXT --evidence REF [--workspace DIR]
@@ -22,7 +22,7 @@ internal sealed record CliOptions(string Command, string WorkspacePath, Guid Id,
         switch (command)
         {
             case "run":
-                fields.Require(1, "--id", "--detach");
+                fields.Require(1, "--id", "--detach", "--after");
                 id = fields.Has("--id") ? CliArguments.Identifier(fields.Get("--id")) : Guid.NewGuid();
                 task = fields.Positionals[0];
                 break;
@@ -43,6 +43,7 @@ internal sealed record CliOptions(string Command, string WorkspacePath, Guid Id,
             default: throw new ArgumentException();
         }
         return new(command, fields.Get("--workspace") ?? Directory.GetCurrentDirectory(), id, task, fields.Has("--json"),
-            fields.Has("--detach"), fields.Has("--allow-run"), confirmation);
+            fields.Has("--detach"), fields.Has("--allow-run"), confirmation,
+            fields.Has("--after") ? CliArguments.Identifier(fields.Get("--after")) : null);
     }
 }

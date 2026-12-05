@@ -29,6 +29,17 @@ The default state location is the user's local application-data directory under 
 
 After a lost agent response, `status` can show `Unknown`. The held writer reservation prevents another task from taking the workspace. Investigate the external operation first. Read the recovery revision with `monstertacle recovery UUID --workspace DIR --json`. Once you verified external termination, record that decision with `monstertacle confirm-ended UUID --workspace DIR --revision N --decision DECISION_UUID --reason "verified end" --evidence EVIDENCE_REFERENCE`. Use a non-secret reference to the actual evidence. Stale revisions fail. This releases the held reservation and preserves the original job outcome.
 
+## Continue an existing conversation
+
+With an ACP agent supporting `session/load`, pass the last successful Local request ID to `--after`. The workspace host reloads its recorded native session after a restart. Each follow-up has its own request ID, result and digest. An identical retry with the same ID, predecessor and task returns the existing request. A stale or uncertain predecessor refuses a new follow-up.
+
+```bash
+monstertacle run --workspace "$PWD" --id "$FIRST_ID" "Review the proposed change"
+monstertacle run --workspace "$PWD" --after "$FIRST_ID" --id "$NEXT_ID" "Explain the first finding"
+```
+
+Generate each ID once and retain it. On a full-workspace write-enabled MCP bridge, `local_run` accepts the same predecessor in its optional `after` argument. For Codex, configure an installed ACP adapter before creating the workspace host. Under Linux the qualified combination uses the absolute path to the `codex-acp` executable, `MONSTERTACLE_ACP_ARGS='[]'`, and the operator's private Codex configuration. Local takes provider-native identity from the established session. Existing external conversations and unfinished work stay with their original owner until their own migration has been verified.
+
 ## Access from another client
 
 For local stdio MCP, configure the command and arguments as an array:

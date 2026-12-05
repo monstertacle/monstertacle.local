@@ -2,7 +2,7 @@ using System.Text.Json;
 
 string? line;
 string? workspace = null;
-const string session = "disposable-fixture";
+string session = Guid.NewGuid().ToString("D");
 while ((line = Console.ReadLine()) is not null)
 {
     using var doc = JsonDocument.Parse(line);
@@ -13,22 +13,43 @@ while ((line = Console.ReadLine()) is not null)
     switch (method.GetString())
     {
         case "initialize":
-            result = new { protocolVersion = 1, agentCapabilities = new { } };
+            result = new { protocolVersion = 1, agentCapabilities = new { loadSession = !File.Exists("no-load") } };
             break;
         case "session/new":
             workspace = root.GetProperty("params").GetProperty("cwd").GetString();
+            await File.AppendAllTextAsync(Path.Combine(workspace!, "sessions.txt"), $"new {session}\n");
             result = new { sessionId = session };
             break;
+        case "session/load":
+            var load = root.GetProperty("params");
+            workspace = load.GetProperty("cwd").GetString();
+            session = load.GetProperty("sessionId").GetString()!;
+            await File.AppendAllTextAsync(Path.Combine(workspace!, "sessions.txt"), $"load {session}\n");
+            WriteChunk(File.Exists("bad-replay") ? "unrelated" : session, "prior output");
+            result = new { };
+            break;
         case "session/prompt":
-            var prompt = root.GetProperty("params").GetProperty("prompt")[0].GetProperty("text").GetString();
-            await File.AppendAllTextAsync(Path.Combine(workspace!, "calls.txt"), "called\n");
-            if (prompt == "lose-response") return;
-            await Task.Delay(350);
-            var update = new { sessionUpdate = "agent_message_chunk", content = new { type = "text", text = "Reviewed " + Path.GetFileName(workspace) } };
-            Console.WriteLine(JsonSerializer.Serialize(new { jsonrpc = "2.0", method = "session/update", @params = new { sessionId = session, update } }));
+            if (!await FinishPromptAsync(root.GetProperty("params"), workspace!, session)) return;
             result = new { stopReason = "end_turn" };
             break;
         default: throw new InvalidDataException();
     }
     Console.WriteLine(JsonSerializer.Serialize(new { jsonrpc = "2.0", id, result }));
+}
+
+static async Task<bool> FinishPromptAsync(JsonElement parameters, string workspace, string session)
+{
+    if (parameters.GetProperty("sessionId").GetString() != session) throw new InvalidDataException();
+    string? prompt = parameters.GetProperty("prompt")[0].GetProperty("text").GetString();
+    await File.AppendAllTextAsync(Path.Combine(workspace, "calls.txt"), "called\n");
+    if (prompt == "lose-response") return false;
+    await Task.Delay(350);
+    WriteChunk(session, "Reviewed " + Path.GetFileName(workspace));
+    return true;
+}
+
+static void WriteChunk(string sessionId, string text)
+{
+    var update = new { sessionUpdate = "agent_message_chunk", content = new { type = "text", text } };
+    Console.WriteLine(JsonSerializer.Serialize(new { jsonrpc = "2.0", method = "session/update", @params = new { sessionId, update } }));
 }

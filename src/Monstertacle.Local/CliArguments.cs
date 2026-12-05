@@ -2,7 +2,7 @@ namespace Monstertacle.Local;
 
 internal sealed class CliArguments
 {
-    private static readonly HashSet<string> ValueOptions = ["--workspace", "--id", "--revision", "--decision", "--reason", "--evidence"];
+    private static readonly HashSet<string> ValueOptions = ["--workspace", "--id", "--after", "--revision", "--decision", "--reason", "--evidence"];
     private static readonly HashSet<string> Switches = ["--stdio", "--allow-run", "--json", "--detach"];
     private readonly Dictionary<string, string?> options = new(StringComparer.Ordinal);
     internal List<string> Positionals { get; } = [];
