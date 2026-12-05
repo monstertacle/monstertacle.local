@@ -18,18 +18,15 @@ internal sealed class AcpProvider(AgentCommand command) : ISessionProvider
     public async ValueTask<ProviderReply> SendAsync(ProviderCall request, ProviderBinding binding,
         Func<ProviderObservation, CancellationToken, ValueTask> observe, CancellationToken token)
     {
-        // Each job owns a single native turn. Never open a replacement for a previously bound session.
-        if (binding.SessionReference is not null) return AcpTurn.Failure(ExecutionCertainty.Unknown, ErrorCode.SessionBlocked);
+        bool first = request.RequestId == request.Session.SessionId;
+        if (first != (binding.SessionReference is null))
+            return AcpTurn.Failure(ExecutionCertainty.Unknown, ErrorCode.SessionBlocked);
         bool promptIssued = false;
         try
         {
             string cwd = request.Session.ExecutionContext.WorkspaceDirectory ?? throw new InvalidDataException();
             await using var acp = new AcpConnection(cwd, command);
-            var initialized = await acp.RequestAsync("initialize", new { protocolVersion = 1, clientCapabilities = new { } }, null, token);
-            if (initialized.GetProperty("protocolVersion").GetInt32() != 1) throw new InvalidDataException();
-            var opened = await acp.RequestAsync("session/new", new { cwd, mcpServers = Array.Empty<object>() }, null, token);
-            string native = opened.GetProperty("sessionId").GetString() ?? throw new InvalidDataException();
-            if (string.IsNullOrWhiteSpace(native) || native.Length > 256) throw new InvalidDataException();
+            string native = await AcpSession.ConnectAsync(acp, cwd, binding.SessionReference, token);
             await observe(new(ProviderObservationKind.SessionEstablished, native), token);
             var turn = new AcpTurn(native, request.MaxOutputBytes);
             var prompt = new { sessionId = native, prompt = new[] { new { type = "text", text = request.Input } } };

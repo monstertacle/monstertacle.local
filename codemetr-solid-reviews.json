@@ -4,5 +4,11 @@
     "subject": "Monstertacle.Local.AcpProvider",
     "sha256": "C790133238A0B559DC46FFE605091FA11CB61F6BAD2E2BD021113213D7881FE7",
     "reason": "The five measured groups implement the five lifecycle operations of ISessionProvider. NativeSessionRecoveryTests covers inspection, cancellation and binding behavior."
+  },
+  {
+    "principle": "s",
+    "subject": "Monstertacle.Local.Tests.DesktopPeer",
+    "sha256": "B29AF12C55AA7FD7365BF965A2DFB8603B87424B7E87B66C1FE3B0BB57EA21AD",
+    "reason": "The fixture starts and disposes one private Kestrel listener. Its request handler and response construction exercise the saved conversation exposed by that listener, including disconnect and partial history."
   }
 ]

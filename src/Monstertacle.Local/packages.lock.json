@@ -46,6 +46,16 @@
           "ModelContextProtocol.Core": "[2.4.0]"
         }
       },
+      "Monstertacle.Multisession.Checkpoints.Delivery": {
+        "type": "Direct",
+        "requested": "[0.2.0-alpha.10, )",
+        "resolved": "0.2.0-alpha.10",
+        "contentHash": "19yJLK0Woz5dkNwTg7m4b5V3RytMdPH2h6IRRBSxkceLg+3zR7zvGEkj1lu9sP092G/59XPnKmFFJFwQePYwCA==",
+        "dependencies": {
+          "Microsoft.Data.Sqlite": "10.0.14",
+          "Monstertacle.Multisession.Checkpoints": "0.2.0-alpha.10"
+        }
+      },
       "Monstertacle.Multisession.Linux": {
         "type": "Direct",
         "requested": "[0.2.0-alpha.10, )",
@@ -230,6 +240,11 @@
         "dependencies": {
           "Microsoft.Extensions.AI.Abstractions": "10.11.0"
         }
+      },
+      "Monstertacle.Multisession.Checkpoints": {
+        "type": "Transitive",
+        "resolved": "0.2.0-alpha.10",
+        "contentHash": "/Vh9cYgoZsBXdNVZvIGTKitQbUKV9iruDSfuGjxffL7isE0j/DamnEgpnFsc71nIZau6gnFq4XqSCQP41FTZQQ=="
       },
       "Monstertacle.Multisession.Common": {
         "type": "Transitive",

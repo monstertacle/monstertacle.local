@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType><AssemblyName>monstertacle</AssemblyName>
-    <RootNamespace>Monstertacle.Local</RootNamespace><Version>0.1.0</Version>
+    <RootNamespace>Monstertacle.Local</RootNamespace><Version>0.2.0</Version>
     <TargetFramework Condition="$([MSBuild]::IsOSPlatform('Windows'))">net11.0-windows</TargetFramework>
     <RuntimeIdentifiers Condition="'$(TargetFramework)' == 'net11.0'">linux-x64</RuntimeIdentifiers>
     <RuntimeIdentifiers Condition="'$(TargetFramework)' == 'net11.0-windows'">win-x64</RuntimeIdentifiers>
@@ -11,6 +11,7 @@
     <InternalsVisibleTo Include="Monstertacle.Local.Tests"/>
     <Using Alias="NativeLease" Include="Monstertacle.Multisession.Windows.WindowsStateDirectoryLease" Condition="'$(TargetFramework)' == 'net11.0-windows'" />
     <Using Alias="NativeLease" Include="Monstertacle.Multisession.Linux.LinuxStateDirectoryLease" Condition="'$(TargetFramework)' == 'net11.0'" />
+    <PackageReference Include="Monstertacle.Multisession.Checkpoints.Delivery" Version="0.2.0-alpha.10"/>
     <PackageReference Include="Monstertacle.Multisession.Storage.Sqlite" Version="0.2.0-alpha.10"/>
     <PackageReference Include="Monstertacle.Multisession.Linux" Version="0.2.0-alpha.10" Condition="'$(TargetFramework)' == 'net11.0'"/>
     <PackageReference Include="Monstertacle.Multisession.Windows" Version="0.2.0-alpha.10" Condition="'$(TargetFramework)' == 'net11.0-windows'"/>

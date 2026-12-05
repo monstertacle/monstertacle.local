@@ -1,11 +1,11 @@
 namespace Monstertacle.Local;
 
-internal sealed record CliOptions(string Command, string WorkspacePath, Guid Id, string? Input, bool Json, bool Detach, bool AllowRun, EndConfirmation? Confirmation)
+internal sealed record CliOptions(string Command, string WorkspacePath, Guid Id, string? Input, bool Json, bool Detach, bool AllowRun, EndConfirmation? Confirmation, Guid? After = null)
 {
     internal SubscriptionAccess? Selection { get; init; }
 
     internal const string Usage = """
-        monstertacle run [--workspace DIR] [--id UUID] [--detach] [--subscription UUID] [--json] TASK
+        monstertacle run [--workspace DIR] [--id UUID] [--after PREVIOUS_UUID | --subscription UUID] [--detach] [--json] TASK
         monstertacle status|watch|result|cancel UUID [--workspace DIR] [--json]
         monstertacle recovery UUID [--workspace DIR] [--json]
         monstertacle confirm-ended UUID --revision N --decision UUID --reason TEXT --evidence REF [--workspace DIR]
@@ -15,6 +15,7 @@ internal sealed record CliOptions(string Command, string WorkspacePath, Guid Id,
         monstertacle revoke SUBSCRIPTION [--workspace DIR] [--json]
         monstertacle drain|admission [--workspace DIR] [--json]
         monstertacle resume-admission DRAIN_EPOCH [--workspace DIR] [--json]
+        monstertacle desktop-init|desktop-step PRIVATE_ROUTE_DIRECTORY
         monstertacle host|host-stop [--workspace DIR]
         Use '-' as TASK to read private task text from stdin. Save the UUID before a retry.
         """;
@@ -26,13 +27,15 @@ internal sealed record CliOptions(string Command, string WorkspacePath, Guid Id,
         var selection = CompletionArguments.Read(command, fields);
         Guid id = Guid.Empty;
         string? task = null;
+        Guid? after = null;
         EndConfirmation? confirmation = null;
         switch (command)
         {
             case "run":
-                fields.Require(1, "--id", "--detach", "--subscription");
+                fields.Require(1, "--id", "--detach", "--after", "--subscription");
                 id = fields.Has("--id") ? CliArguments.Identifier(fields.Get("--id")) : Guid.NewGuid();
                 task = fields.Positionals[0];
+                after = fields.Get("--after") is { } parent ? CliArguments.Identifier(parent) : null;
                 break;
             case "mcp":
                 fields.Require(0, "--stdio", "--allow-run", "--subscription");
@@ -52,6 +55,6 @@ internal sealed record CliOptions(string Command, string WorkspacePath, Guid Id,
             default: throw new ArgumentException();
         }
         return new(command, fields.Get("--workspace") ?? Directory.GetCurrentDirectory(), id, task, fields.Has("--json"),
-            fields.Has("--detach"), fields.Has("--allow-run"), confirmation) { Selection = selection };
+            fields.Has("--detach"), fields.Has("--allow-run"), confirmation, after) { Selection = selection };
     }
 }

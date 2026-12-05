@@ -65,7 +65,7 @@ public sealed class RuntimeReviewTests
             string binary = Environment.GetEnvironmentVariable("PATH")!.Split(Path.PathSeparator)
                 .Select(dir => Path.Combine(dir, pwsh)).First(File.Exists);
             ProviderSessionContext session = new(Guid.NewGuid(), "fixture", ExecutionKind.AgentTask, new(path, "fixture"), new Dictionary<string, string>());
-            ProviderCall call = new(session, Guid.NewGuid(), Guid.NewGuid(), "review", TimeSpan.FromSeconds(15), bytes);
+            ProviderCall call = new(session, session.SessionId, Guid.NewGuid(), "review", TimeSpan.FromSeconds(15), bytes);
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
             var provider = new AcpProvider(new AgentCommand(Path.GetFullPath(binary), ["-NoLogo", "-NoProfile", "-File", script, scenario]));
             var observations = new List<ProviderObservation>();

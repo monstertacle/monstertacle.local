@@ -69,11 +69,20 @@ try {
   $released = Invoke-Local @('watch',$next)
   if ($released.state -ne 'Succeeded') { throw 'Confirmed recovery did not release workspace' }
   if ((Invoke-Local @('status',$uncertain)).state -eq 'Succeeded') { throw 'Recovery invented success' }
+  $child = [guid]::NewGuid().ToString()
+  & "$PSScriptRoot/mcp.ps1" -Cli $Cli -Workspace $workspace -Id $id -Writable -FollowUpId $child
+  $continued = Invoke-Local @('run','--after',$id,'--id',$child,'follow-up')
+  if ($continued.sha256 -ne $captured.sha256) { throw 'Follow-up output contains replay history' }
+  $native = @(Get-Content (Join-Path $workspace 'sessions.txt'))
+  if ($native[-1] -ne $native[0].Replace('new ', 'load ')) { throw 'MCP follow-up lost native identity' }
   Write-Output 'PASS workspace fencing and revision-bound recovery'
   $route = [guid]::NewGuid().ToString()
   $origin = [guid]::NewGuid().ToString()
   $bound = [guid]::NewGuid().ToString()
   Invoke-Local @('enroll',$route,[guid]::NewGuid().ToString(),[guid]::NewGuid().ToString(),$origin) | Out-Null
+  $unadmitted = [guid]::NewGuid().ToString()
+  Invoke-CheckedProcess @('run','--detach','--id',$unadmitted,'--after',$child,'--subscription',$route,'bound continuation') -ExpectFailure | Out-Null
+  Invoke-CheckedProcess @('status',$unadmitted) -ExpectFailure | Out-Null
   $answer = Invoke-Local @('run','--subscription',$route,'--id',$bound,'bound request')
   Invoke-Local @('host-stop') | Out-Null
   $feed = (Invoke-Local @('events',$route,'--after','0')).feed

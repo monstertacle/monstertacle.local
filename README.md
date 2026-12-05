@@ -33,6 +33,17 @@ The default state location is the user's local application-data directory under 
 
 After a lost agent response, `status` can show `Unknown`. The held writer reservation prevents another task from taking the workspace. Investigate the external operation first. Read the recovery revision with `monstertacle recovery UUID --workspace DIR --json`. Once you verified external termination, record that decision with `monstertacle confirm-ended UUID --workspace DIR --revision N --decision DECISION_UUID --reason "verified end" --evidence EVIDENCE_REFERENCE`. Use a non-secret reference to the actual evidence. Stale revisions fail. This releases the held reservation and preserves the original job outcome.
 
+## Continue an existing conversation
+
+With an ACP agent supporting `session/load`, pass the last successful Local request ID to `--after`. The workspace host reloads its recorded native session after a restart. Each follow-up has its own request ID, result and digest. An identical retry with the same ID, predecessor and task returns the existing request. A stale or uncertain predecessor refuses a new follow-up.
+
+```bash
+monstertacle run --workspace "$PWD" --id "$FIRST_ID" "Review the proposed change"
+monstertacle run --workspace "$PWD" --after "$FIRST_ID" --id "$NEXT_ID" "Explain the first finding"
+```
+
+Generate each ID once and retain it. On a full-workspace write-enabled MCP bridge, `local_run` accepts the same predecessor in its optional `after` argument. For Codex, configure an installed ACP adapter before creating the workspace host. Under Linux the qualified combination uses the absolute path to the `codex-acp` executable, `MONSTERTACLE_ACP_ARGS='[]'`, and the operator's private Codex configuration. Local takes provider-native identity from the established session. Existing external conversations and unfinished work stay with their original owner until their own migration has been verified.
+
 ## Access from another client
 
 For local stdio MCP, configure the command and arguments as an array:
@@ -42,6 +53,14 @@ For local stdio MCP, configure the command and arguments as an array:
 ```
 
 The default tools are `local_status` and `local_result`. An operator can add `--allow-run` at server startup to expose `local_run`. The caller supplies a request UUID and task text; the operator binds the workspace and agent. This version trusts the OS account. Written tasks can exercise that account's configured agent permissions. Keep untrusted projects or principals in separate accounts. See [SSH access](docs/remote.md) and [architecture](docs/architecture.md).
+
+For opt-in delivery of terminal events to an enrolled Codex conversation, see the [desktop setup and recovery procedure](specs/008-desktop-receipts/plan.md#operator-setup).
+
+## Keeping results available during a controller change
+
+Drain the current workspace before transferring write access. The admission report names the owner and shows pending and uncertain writers. Previously accepted results and the original delivery checkpoint retain their custody. Use the [handoff and rollback procedure](docs/controller-handoff.md) to switch two enrolled owners or to prepare an external controller migration.
+
+For a signed-in desktop with an operator-enrolled Codex app-server socket, `desktop-init` initializes its private receipt checkpoint and `desktop-step` processes or reconciles one event. See the [desktop route format and scheduling instructions](specs/008-desktop-receipts/plan.md). Installed workspace packages target Linux x64 and Windows x64. Hardware pairing and visibility on the phone require the supported desktop and mobile apps.
 
 ## Development
 

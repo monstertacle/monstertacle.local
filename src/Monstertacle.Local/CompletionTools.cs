@@ -19,6 +19,8 @@ internal sealed class BoundSubmitTool(LocalClient client, SubscriptionAccess sel
     [McpServerTool(Name = "local_run"), Description("Submit one task to the registered workspace from the enrolled conversation.")]
     public Task<LocalReply> Run(Guid id, string task, RequestContext<CallToolRequestParams> context, CancellationToken token)
     {
+        if (context.Params?.Arguments?.Keys.Except(["id", "task"], StringComparer.Ordinal).Any() == true)
+            return Task.FromResult(LocalReply.Fail(SubscriptionRegistry.Denied));
         if (context.Params?.Meta?["threadId"] is not JsonValue value || !value.TryGetValue<string>(out string? text)
             || !Guid.TryParse(text, out var thread) || thread == Guid.Empty)
             return Task.FromResult(LocalReply.Fail(SubscriptionRegistry.Denied));

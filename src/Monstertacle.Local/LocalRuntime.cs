@@ -1,14 +1,11 @@
-using System.Text;
 using Monstertacle.Multisession;
 using Monstertacle.Multisession.Contracts;
-using Monstertacle.Multisession.Requests;
 using Monstertacle.Multisession.Storage.Sqlite;
 
 namespace Monstertacle.Local;
 
 internal sealed class LocalRuntime(Workspace workspace, SessionRuntime runtime, CompletionSource completions, WorkspaceDrain drain) : IAsyncDisposable
 {
-    private const string Profile = "workspace-agent";
 
     internal static async Task<LocalRuntime> OpenAsync(Workspace workspace, IStateDirectoryLease directory, CancellationToken token)
     {
@@ -28,7 +25,7 @@ internal sealed class LocalRuntime(Workspace workspace, SessionRuntime runtime, 
             store = existing ? await SqliteStoreFactory.OpenExistingAsync(lease, workspace.TrustScope, options, token)
                 : await SqliteStoreFactory.CreateNewAsync(lease, workspace.TrustScope, options, token);
             instance = new SessionRuntime(store, lease, [new("acp", AcpProvider.Adapter, 1, agent)],
-                [new(Profile, "acp", "agent-default", ExecutionKind.AgentTask, new("1", new Dictionary<string, string>()))]);
+                [new(WorkspaceAdmission.Profile, "acp", "agent-default", ExecutionKind.AgentTask, new("1", new Dictionary<string, string>()))]);
             await instance.StartAsync(options, token);
             return new(workspace, instance, new(database, workspace.TrustScope), new(database, store, workspace.TrustScope));
         }
@@ -52,7 +49,7 @@ internal sealed class LocalRuntime(Workspace workspace, SessionRuntime runtime, 
                 async (id, ct) => await runtime.Requests.GetRequestAsync(id, ct), token);
             case "recovery" or "confirm-ended": return await RecoverAsync(call, token);
             case "run":
-                var refusal = await AdmitAsync(call, token);
+                var refusal = await new WorkspaceAdmission(workspace, runtime, completions, drain).AdmitAsync(call, token);
                 if (refusal is not null) return refusal;
                 break;
             case "cancel": await runtime.Requests.CancelRequestAsync(call.Id, token); break;
@@ -85,28 +82,6 @@ internal sealed class LocalRuntime(Workspace workspace, SessionRuntime runtime, 
         var item = await runtime.Recovery.GetRecoveryCaseAsync(target, token);
         return item is null ? LocalReply.Fail("no_recovery_case") :
             new(true, call.Id, item.Status.ToString(), item.Certainty.ToString(), Revision: item.Revision);
-    }
-
-    private async Task<LocalReply?> AdmitAsync(LocalRequest call, CancellationToken token)
-    {
-        if (string.IsNullOrWhiteSpace(call.Input) || Encoding.UTF8.GetByteCount(call.Input) > LocalProtocol.MaxInputBytes)
-            return LocalReply.Fail("invalid_input");
-        var submission = new SubmitRequest(call.Id, call.Input, TimeSpan.FromMinutes(30), workspace.PipeName, true);
-        var prior = await runtime.Requests.GetRequestAsync(call.Id, token);
-        string fingerprint = RequestSubmissionFingerprint.Compute(submission);
-        if (prior is null && drain.IsDraining)
-            return LocalReply.Fail(call.Selection is null ? "workspace_drained" : SubscriptionRegistry.Denied);
-        var bindingError = completions.Bind(call, fingerprint, prior is not null);
-        if (bindingError is not null) return bindingError;
-        if (prior is null)
-        {
-            if (await runtime.Sessions.GetSessionAsync(call.Id, token) is null)
-                await runtime.Sessions.CreateSessionAsync(call.Id, Profile, new(workspace.DirectoryPath, workspace.PipeName), token);
-            await runtime.Requests.SubmitAsync(call.Id, submission, token);
-        }
-        else if (prior.SubmissionFingerprint != fingerprint)
-            return LocalReply.Fail("request_conflict");
-        return null;
     }
 
     public ValueTask DisposeAsync() => runtime.DisposeAsync();
