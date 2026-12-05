@@ -21,6 +21,10 @@ The submitter prints its UUID to stderr before sending the request. With `--deta
 
 Results contain the complete captured agent text and its SHA-256. A successful turn records what the agent reported. Use project-specific tests or artifact checks to substantiate claims in that text. Cancel with `monstertacle cancel REQUEST_UUID`. Stopping a client that is watching only ends that observation.
 
+## Completion subscriptions
+
+An operator can enroll a conversation to read bounded completion metadata, including a confirmed result's SHA-256. A dedicated SSH key or local bridge grants access to the enrolled feed. Run `monstertacle events SUBSCRIPTION --after 0 --workspace DIR --json` to read its first page. See [registration, bound submission and revocation](docs/completion-subscriptions.md).
+
 ## Host configuration and recovery
 
 The first start records the selected ACP executable and argument vector outside the workspace. Default is `opencode acp --pure` resolved from PATH. For a different ACP agent, set `MONSTERTACLE_ACP_EXECUTABLE` to an absolute executable and `MONSTERTACLE_ACP_ARGS` to a JSON string array before first use. Configure the provider's model and credentials through its private configuration. Never include a credential in an executable argument. Interactive ACP permission requests are declined. Configure the chosen agent and its workspace permissions deliberately.

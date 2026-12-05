@@ -1,0 +1,9 @@
+# Completion subscriptions
+
+An operator enrolls a subscription UUID for one installation, principal, conversation and workspace authority. The workspace account administers grants locally. IDs are identifiers, never bearer credentials. A dedicated SSH forced command can start a bridge with one fixed subscription. Operator enrollment is idempotent for the identical binding. A revoked ID cannot be rebound.
+
+A caller can submit a task with the subscription explicitly selected. A bound Codex MCP bridge compares the host-supplied conversation metadata with the enrolled conversation. A conflicting or absent conversation refuses bound admission. Existing unbound CLI and MCP submissions continue to support lookup. An existing unbound job cannot acquire a destination retrospectively. Retrying an identical pending submission requires its original request, input and route.
+
+Reading the feed rechecks authorization, reconciles pending intents against the workspace SDK and returns immutable terminal events. Each event identifies its request, unique event, cursor, local terminal state and execution certainty. Only a confirmed successful complete result carries a SHA-256 digest. Failed, cancelled, interrupted and unknown outcomes retain their meanings. No prompt, output, tool payload or human-readable destination enters the event store. Reading a page never starts an unadmitted request.
+
+Cursors increase per subscription in local observation order. Pages have a fixed upper bound, a future or negative cursor fails, and requesting the same cursor can return the same events across reconnects. Capacity exhaustion refuses additional bound admissions before execution. Revocation applies to subsequent reads and admissions, including previously opened bridges. Ordinary same-account local administration and explicit deployment isolation remain the trust boundary.

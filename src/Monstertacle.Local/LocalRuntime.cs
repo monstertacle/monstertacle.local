@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Text;
 using Monstertacle.Multisession;
 using Monstertacle.Multisession.Contracts;
@@ -7,7 +6,7 @@ using Monstertacle.Multisession.Storage.Sqlite;
 
 namespace Monstertacle.Local;
 
-internal sealed class LocalRuntime(Workspace workspace, SessionRuntime runtime) : IAsyncDisposable
+internal sealed class LocalRuntime(Workspace workspace, SessionRuntime runtime, CompletionSource completions) : IAsyncDisposable
 {
     private const string Profile = "workspace-agent";
 
@@ -15,7 +14,9 @@ internal sealed class LocalRuntime(Workspace workspace, SessionRuntime runtime) 
     {
         string path = Path.Combine(workspace.StatePath, "runtime");
         bool existing = Directory.Exists(path);
-        var agent = new AcpProvider(await AgentCommand.ReadOrCreateAsync(directory, token, requireExisting: existing));
+        var command = await AgentCommand.ReadOrCreateAsync(directory, token, requireExisting: existing);
+        var database = await CompletionDatabase.OpenAsync(directory, token, command);
+        var agent = new AcpProvider(command);
         var lease = existing ? NativeLease.OpenExisting(path) : NativeLease.CreateNew(path);
         ISessionStore? store = null;
         SessionRuntime? instance = null;
@@ -29,7 +30,7 @@ internal sealed class LocalRuntime(Workspace workspace, SessionRuntime runtime) 
             instance = new SessionRuntime(store, lease, [new("acp", AcpProvider.Adapter, 1, agent)],
                 [new(Profile, "acp", "agent-default", ExecutionKind.AgentTask, new("1", new Dictionary<string, string>()))]);
             await instance.StartAsync(options, token);
-            return new(workspace, instance);
+            return new(workspace, instance, new(database, workspace.TrustScope));
         }
         catch
         {
@@ -44,6 +45,10 @@ internal sealed class LocalRuntime(Workspace workspace, SessionRuntime runtime) 
         if (call.Id == Guid.Empty) return LocalReply.Fail("invalid_id");
         switch (call.Operation)
         {
+            case "enroll": return completions.Routes.Enroll(call.Id, call.Selection?.Enrollment);
+            case "revoke": return completions.Routes.Revoke(call.Id);
+            case "events": return await completions.ReadAsync(call.Id, call.Selection?.After ?? 0,
+                async (id, ct) => await runtime.Requests.GetRequestAsync(id, ct), token);
             case "recovery" or "confirm-ended": return await RecoverAsync(call, token);
             case "run":
                 var refusal = await AdmitAsync(call, token);
@@ -59,10 +64,9 @@ internal sealed class LocalRuntime(Workspace workspace, SessionRuntime runtime) 
         string? hash = null;
         if (call.Operation == "result")
         {
-            if (snapshot.State != RequestState.Succeeded || snapshot.Certainty != ExecutionCertainty.ConfirmedEnded
-                || snapshot.Result is not { OutputComplete: true } result) return LocalReply.Fail("result_unavailable");
-            output = result.Output;
-            hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(output)));
+            hash = CompletionSource.Digest(snapshot);
+            if (hash is null) return LocalReply.Fail("result_unavailable");
+            output = snapshot.Result!.Output;
         }
         return new(true, call.Id, snapshot.State.ToString(), snapshot.Certainty.ToString(), output, hash, snapshot.Result?.Error?.Code.ToString());
     }
@@ -88,13 +92,16 @@ internal sealed class LocalRuntime(Workspace workspace, SessionRuntime runtime) 
             return LocalReply.Fail("invalid_input");
         var submission = new SubmitRequest(call.Id, call.Input, TimeSpan.FromMinutes(30), workspace.PipeName, true);
         var prior = await runtime.Requests.GetRequestAsync(call.Id, token);
+        string fingerprint = RequestSubmissionFingerprint.Compute(submission);
+        var bindingError = completions.Bind(call, fingerprint, prior is not null);
+        if (bindingError is not null) return bindingError;
         if (prior is null)
         {
             if (await runtime.Sessions.GetSessionAsync(call.Id, token) is null)
                 await runtime.Sessions.CreateSessionAsync(call.Id, Profile, new(workspace.DirectoryPath, workspace.PipeName), token);
             await runtime.Requests.SubmitAsync(call.Id, submission, token);
         }
-        else if (prior.SubmissionFingerprint != RequestSubmissionFingerprint.Compute(submission))
+        else if (prior.SubmissionFingerprint != fingerprint)
             return LocalReply.Fail("request_conflict");
         return null;
     }

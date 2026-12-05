@@ -365,6 +365,7 @@
       "monstertacle": {
         "type": "Project",
         "dependencies": {
+          "Microsoft.Data.Sqlite": "[10.0.14, )",
           "Microsoft.Extensions.Hosting": "[11.0.0, )",
           "ModelContextProtocol": "[2.4.0, )",
           "Monstertacle.Multisession.Storage.Sqlite": "[0.2.0-alpha.10, )",
