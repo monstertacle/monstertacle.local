@@ -64,6 +64,21 @@ function Clear-FixtureHosts([bool] $all) {
     }
 }
 
+function Remove-FixtureDirectory {
+    if (!(Test-Path -LiteralPath $WorkspaceRoot)) { return }
+    for ($attempt = 0; ; $attempt++) {
+        try {
+            # Windows build outputs can carry the read-only attribute, and a just-exited testhost can hold a transient file lock.
+            Remove-Item -LiteralPath $WorkspaceRoot -Recurse -Force -ErrorAction Stop
+            return
+        } catch {
+            if ($attempt -ge 15) { throw }
+            Start-Sleep -Seconds 1
+        }
+    }
+}
+
+$journal = Join-Path $RunDirectory 'supervisor.log'
 $controller = $null
 $runner = $null
 $result = 1
@@ -75,6 +90,10 @@ try {
     $start = [Diagnostics.ProcessStartInfo]::new((Get-Command dotnet -CommandType Application | Select-Object -First 1).Source)
     $start.WorkingDirectory = $testProject
     $start.UseShellExecute = $false
+    # Build services must release all handles on this run's private checkout when the build ends.
+    $start.Environment['MSBUILDDISABLENODEREUSE'] = '1'
+    $start.Environment['DOTNET_CLI_USE_MSBUILD_SERVER'] = '0'
+    $start.Environment['UseSharedCompilation'] = 'false'
     $start.Environment['MONSTERTACLE_TEST_ROOT'] = $WorkspaceRoot
     $start.Environment['MONSTERTACLE_STATE_HOME'] = Join-Path $WorkspaceRoot 'state'
     foreach ($arg in @('tool','run','dotnet-stryker','--','--project','Monstertacle.Local.csproj','--target-framework',$Framework,
@@ -87,12 +106,22 @@ try {
         Clear-FixtureHosts $false
     }
     $result = $runner.ExitCode
+    Add-Content -LiteralPath $journal -Value "Stryker exited with code $result."
+} catch {
+    Add-Content -LiteralPath $journal -Value "Mutation runner failed: $($_.Exception.Message)"
+    throw
 } finally {
-    if ($runner -and !$runner.HasExited) { $runner.Kill($true); $runner.WaitForExit() }
-    # Detached hosts are not children of the Stryker process on every OS.
-    Clear-FixtureHosts $true
-    if ([IO.Directory]::Exists($WorkspaceRoot)) { [IO.Directory]::Delete($WorkspaceRoot, $true) }
-    if ($runner) { $runner.Dispose() }
-    if ($controller) { $controller.Dispose() }
+    try {
+        if ($runner -and !$runner.HasExited) { $runner.Kill($true); $runner.WaitForExit() }
+        Clear-FixtureHosts $true
+        Remove-FixtureDirectory
+        Add-Content -LiteralPath $journal -Value 'Private host and directory cleanup completed.'
+    } catch {
+        Add-Content -LiteralPath $journal -Value "Private cleanup failed: $($_.Exception.Message)"
+        throw
+    } finally {
+        if ($runner) { $runner.Dispose() }
+        if ($controller) { $controller.Dispose() }
+    }
 }
 exit $result

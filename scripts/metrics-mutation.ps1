@@ -53,6 +53,8 @@ try {
     } elseif ([IO.Directory]::Exists($workspaces)) { [IO.Directory]::Delete($workspaces) }
     $controller.Dispose()
 }
+$journal = Join-Path $run 'supervisor.log'
+if (Test-Path -LiteralPath $journal) { Get-Content -LiteralPath $journal | Out-Host }
 $raw = Join-Path $run 'reports/mutation-report.json'
 if (!(Test-Path $raw -PathType Leaf)) { throw "Stryker produced no mutation report (exit $runnerCode)." }
 $evidence = Get-Content -Raw $raw | ConvertFrom-Json -AsHashtable -Depth 100
