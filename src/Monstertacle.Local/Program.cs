@@ -30,13 +30,13 @@ internal static class Program
         var client = new LocalClient(workspace);
         switch (options.Command)
         {
-            case "mcp": await McpEndpoint.ServeAsync(client, options.AllowRun, Console.OpenStandardInput(), Console.OpenStandardOutput(), token); return 0;
+            case "mcp": await McpEndpoint.ServeAsync(client, options.AllowRun, Console.OpenStandardInput(), Console.OpenStandardOutput(), token, options.Selection?.Subscription); return 0;
             case "host": await LocalServer.RunAsync(workspace, token); return 0;
         }
         string? input = options.Input == "-" ? await ReadTaskAsync(Console.OpenStandardInput(), token) : options.Input;
         string operation = options.Command == "watch" ? "status" : options.Command;
         if (operation == "run") Console.Error.WriteLine($"Request {options.Id:D}");
-        var reply = await client.CallAsync(new(operation, options.Id, input, options.Confirmation), token);
+        var reply = await client.CallAsync(new(operation, options.Id, input, options.Confirmation, options.After) { Selection = options.Selection }, token);
         bool wait = options.Command == "watch" || options.Command == "run" && !options.Detach;
         if (wait) reply = await WaitAsync(client, options, reply, token);
         Print(reply, options.Json);
@@ -59,7 +59,7 @@ internal static class Program
 
     private static void Print(LocalReply reply, bool json)
     {
-        if (json) Console.WriteLine(JsonSerializer.Serialize(reply, LocalProtocol.Json));
+        if (json || reply.Feed is not null) Console.WriteLine(JsonSerializer.Serialize(reply, LocalProtocol.Json));
         else if (!reply.Ok) Console.Error.WriteLine(reply.Error);
         else if (reply.Output is not null) Console.WriteLine(reply.Output);
         else Console.WriteLine($"{reply.Id} {reply.State} {reply.Certainty} {reply.Revision}".Trim());

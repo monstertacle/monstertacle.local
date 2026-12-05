@@ -8,13 +8,23 @@ namespace Monstertacle.Local;
 
 internal static class McpEndpoint
 {
-    internal static async Task ServeAsync(LocalClient client, bool allowRun, Stream input, Stream output, CancellationToken token)
+    internal static async Task ServeAsync(LocalClient client, bool allowRun, Stream input, Stream output, CancellationToken token, Guid? subscription = null)
     {
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { ContentRootPath = AppContext.BaseDirectory });
         builder.Services.AddLogging(log => log.ClearProviders());
         builder.Services.AddSingleton(client);
-        var server = builder.Services.AddMcpServer().WithStreamServerTransport(input, output).WithTools<ReadTools>();
-        if (allowRun) server.WithTools<SubmitTool>();
+        var server = builder.Services.AddMcpServer().WithStreamServerTransport(input, output);
+        if (subscription is { } id)
+        {
+            builder.Services.AddSingleton(new SubscriptionAccess(id));
+            server.WithTools<CompletionTools>();
+            if (allowRun) server.WithTools<BoundSubmitTool>();
+        }
+        else
+        {
+            server.WithTools<ReadTools>();
+            if (allowRun) server.WithTools<SubmitTool>();
+        }
         using var host = builder.Build();
         await host.RunAsync(token);
     }
@@ -34,5 +44,6 @@ internal sealed class ReadTools(LocalClient client)
 internal sealed class SubmitTool(LocalClient client)
 {
     [McpServerTool(Name = "local_run"), Description("Submit one task to the fixed trusted workspace. Retain the UUID for lookup and identical retries.")]
-    public Task<LocalReply> Run(Guid id, string task, CancellationToken token) => client.CallAsync(new("run", id, task), token);
+    public Task<LocalReply> Run(Guid id, string task, CancellationToken token, Guid? after = null)
+        => client.CallAsync(new("run", id, task, After: after), token);
 }

@@ -206,6 +206,7 @@
       "monstertacle": {
         "type": "Project",
         "dependencies": {
+          "Microsoft.Data.Sqlite": "[10.0.14, )",
           "ModelContextProtocol": "[2.4.0, )",
           "Monstertacle.Multisession.Checkpoints.Delivery": "[0.2.0-alpha.10, )",
           "Monstertacle.Multisession.Linux": "[0.2.0-alpha.10, )",
