@@ -43,7 +43,7 @@ try {
   if ($read.isError -or $result.id -ne $Id -or $result.output -ne 'Reviewed workspace with spaces') { throw 'Different MCP job or response' }
   Write-Output 'PASS MCP negotiation, capability boundary and original result'
 } finally {
-  $proc.StandardInput.Close()
+  try { $proc.StandardInput.Close() } catch [System.IO.IOException] { }
   if (!$proc.WaitForExit(5000)) { $proc.Kill($true); $proc.WaitForExit() }
   $proc.Dispose()
 }

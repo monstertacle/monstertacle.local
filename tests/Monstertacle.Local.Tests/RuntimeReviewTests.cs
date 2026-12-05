@@ -9,6 +9,8 @@ public sealed class RuntimeReviewTests
         param([string]$Scenario)
         $ErrorActionPreference = 'Stop'
         $ProgressPreference = 'SilentlyContinue'
+        [Console]::InputEncoding = [Text.UTF8Encoding]::new($false)
+        [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
         function Send($value) {
           [Console]::WriteLine(($value | ConvertTo-Json -Compress -Depth 10))
           [Console]::Out.Flush()

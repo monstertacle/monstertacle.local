@@ -1,5 +1,9 @@
 name: Qualify local host
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -97,6 +101,7 @@ jobs:
             artifacts/metrics/structure.json
             artifacts/metrics/design.json
             artifacts/metrics/coverage.json
+            TestResults/codemetr-cover/**/*.trx
             artifacts/metrics/diff-provenance.json
             artifacts/metrics/mutation.json
             artifacts/metrics/mutation/**/reports/mutation-report.json

@@ -175,6 +175,6 @@ try {
     $product = @($sources | Where-Object { $_ -like 'src/*' })
     if (!$product.Count -or ($sources | Where-Object { $_ -notmatch '^(src|tests)/' })) { throw 'Authored C# must belong to the product or test inventory.' }
     if ($Mode -in 'All','Quality') { Test-Structure $sources; Test-Coverage $product }
-    if ($Mode -in 'All','Mutation') { & "$PSScriptRoot/metrics-mutation.ps1" -OutputDirectory $output -ProductSources $product -Minimum $limits.minMutationScore }
+    if ($Mode -in 'All','Mutation') { & "$PSScriptRoot/metrics-mutation.ps1" -OutputDirectory $output -ProductSources $product }
     if ($problems.Count) { throw ($problems -join [Environment]::NewLine) }
 } finally { Pop-Location }

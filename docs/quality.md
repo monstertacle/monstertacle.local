@@ -19,13 +19,13 @@ Codemetr checks every authored C# file in product and tests. The compiler-captur
 | Maximum member CRAP | 30 |
 | Minimum mutation score | 60% |
 
-The coverage policy counts unreported product members as zero. The test-only agent fixture and generated output directories are declared explicitly. Product source must reconcile with the report inventory. Skipped tests, incomplete source mapping and baselined debt fail qualification. The mutation gate compares the fresh Stryker report's embedded source with each checked-out file, imports it into Codemetr and verifies the digest. A mutation score measures how many mutations the tests detect.
+The coverage policy counts unreported product members as zero. The test-only agent fixture and generated output directories are declared explicitly. Product source must reconcile with the report inventory. Skipped tests, incomplete source mapping and baselined debt fail qualification. The mutation gate compares the fresh Stryker report's embedded source with each checked-out file, imports it into Codemetr and verifies the digest. The exclusions may account for up to 35% of generated mutants. Timeouts and mutants without coverage may each account for up to 20% of scored mutants. Pending mutants or runner errors fail the check. Reports preserve individual survivors for inspection.
 
 The native Actions matrix builds and tests the published entry point, including detached execution, replay, recovery and MCP capabilities. Its Linux job also starts a disposable loopback OpenSSH daemon. To exercise a separately installed OpenCode, use `tests/opencode.ps1` with its local synthetic model endpoint. Production credentials are unnecessary for these tests.
 
 ## Secrets and contribution
 
-Install Gitleaks 8.30.1 and activate `git config core.hooksPath .githooks`. The hook scans staged content and rejects secret-bearing paths. CI scans Git history with redacted output. Provider credentials stay in their protected native configuration. Publish only native archives, hashes and qualification reports. The CI identity receives read-only repository permissions.
+Install Gitleaks 8.30.1 and activate `git config core.hooksPath .githooks`. The hook scans staged content, rejects private state and credential paths, and runs the quality gate for changes to C# or its measurement rules. CI scans Git history with redacted output. Provider credentials stay in their protected native configuration. Publish only native archives, hashes and qualification reports. The CI identity receives read-only repository permissions.
 
 ## Critical review
 

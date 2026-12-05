@@ -43,6 +43,32 @@ public sealed class StateOwnershipTests
     }
 
     [Fact]
+    public async Task SharedStateRootIsRejectedBeforeWorkspaceFilesAreCreated()
+    {
+        using var scope = new WorkspaceFixture();
+        string root = Path.Combine(scope.Root, "shared-state");
+        var directory = Directory.CreateDirectory(root);
+        scope.Set("MONSTERTACLE_STATE_HOME", root);
+        if (OperatingSystem.IsWindows())
+        {
+            var acl = directory.GetAccessControl();
+            var everyone = new System.Security.Principal.SecurityIdentifier(System.Security.Principal.WellKnownSidType.WorldSid, null);
+            acl.AddAccessRule(new System.Security.AccessControl.FileSystemAccessRule(everyone,
+                System.Security.AccessControl.FileSystemRights.Read, System.Security.AccessControl.AccessControlType.Allow));
+            directory.SetAccessControl(acl);
+        }
+        else if (OperatingSystem.IsLinux())
+        {
+            File.SetUnixFileMode(root, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.GroupRead);
+        }
+        await Assert.ThrowsAsync<SessionOperationException>(async () =>
+        {
+            await using var unexpected = await scope.Workspace.AcquirePrivateDirectoryAsync(default);
+        });
+        Assert.False(Directory.Exists(scope.Workspace.StatePath));
+    }
+
+    [Fact]
     public async Task ReopeningAgentSelectionRefusesSharedFilePermissions()
     {
         using var scope = new WorkspaceFixture();

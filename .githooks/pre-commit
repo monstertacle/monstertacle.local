@@ -1,2 +1,10 @@
-#!/bin/sh
-exec bash scripts/check-staged-secrets.sh
+#!/usr/bin/env bash
+set -euo pipefail
+bash scripts/check-staged-secrets.sh
+if git rev-parse --verify HEAD >/dev/null 2>&1; then
+    paths=$(git -c core.quotepath=false diff --name-only --no-renames HEAD -- '*.cs' '*.csproj' 'codemetr*.json' 'scripts/metrics*.ps1')
+    new_sources=$(git -c core.quotepath=false ls-files --others --exclude-standard -- '*.cs' '*.csproj')
+    if [[ -n "$paths$new_sources" ]]; then
+        pwsh -NoLogo -NoProfile -File scripts/metrics.ps1 -Mode Quality -Base HEAD
+    fi
+fi

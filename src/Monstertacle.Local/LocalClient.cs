@@ -44,21 +44,17 @@ internal sealed class LocalClient(Workspace workspace)
     {
         bool embedded = Assembly.GetEntryAssembly() != Assembly.GetExecutingAssembly();
         string self = embedded ? "dotnet" : Environment.ProcessPath ?? throw new InvalidOperationException();
-        var info = new ProcessStartInfo { UseShellExecute = false, CreateNoWindow = true,
-            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true };
-        if (OperatingSystem.IsLinux())
+        var info = new ProcessStartInfo(self)
         {
-            info.FileName = "/usr/bin/setsid";
-            info.ArgumentList.Add(self);
-        }
-        else if (OperatingSystem.IsWindows()) info.FileName = self;
-        else throw new PlatformNotSupportedException();
+            UseShellExecute = false,
+            StartDetached = true,
+            InheritedHandles = []
+        };
         if (Path.GetFileNameWithoutExtension(self).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
             info.ArgumentList.Add(Assembly.GetExecutingAssembly().Location);
         info.ArgumentList.Add("host");
         info.ArgumentList.Add("--workspace");
         info.ArgumentList.Add(workspace.DirectoryPath);
         using var child = Process.Start(info) ?? throw new InvalidOperationException();
-        child.StandardInput.Close();
     }
 }

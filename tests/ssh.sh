@@ -8,7 +8,8 @@ if [[ $# != 2 ]]; then
 fi
 cli=$(realpath -- "$1")
 peer=$(realpath -- "$2")
-root=$(mktemp -d "${TMPDIR:-/tmp}/monstertacle-ssh.XXXXXX")
+# OpenSSH validates the ancestry of AuthorizedKeysFile. Place the disposable file under the account's private home.
+root=$(mktemp -d "$HOME/monstertacle-ssh.XXXXXX")
 workspace="$root/workspace with spaces"
 mcp_test=$(realpath -- "$(dirname -- "$0")/mcp.ps1")
 server=/usr/sbin/sshd
@@ -20,7 +21,9 @@ export MONSTERTACLE_ACP_ARGS
 MONSTERTACLE_ACP_ARGS=$(jq -nc --arg path "$peer" '[$path]')
 sshd_pid=''
 cleanup() {
-    if [[ -n "$sshd_pid" ]]; then kill "$sshd_pid" 2>/dev/null || true; wait "$sshd_pid" 2>/dev/null || true; fi
+    local status=$?
+  if [[ $status != 0 && -f "$root/sshd.log" ]]; then tail -20 "$root/sshd.log" >&2; fi
+  if [[ -n "$sshd_pid" ]]; then kill "$sshd_pid" 2>/dev/null || true; wait "$sshd_pid" 2>/dev/null || true; fi
     "$cli" host-stop --workspace "$workspace" --json >/dev/null 2>&1 || true
     rm -rf -- "$root"
 }

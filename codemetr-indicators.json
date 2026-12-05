@@ -9,5 +9,8 @@
   "maxDuplicatedLinePercentage": 10,
   "maxFileDuplicatedLinePercentage": 25,
   "maxFilesWithClonesPercentage": 35,
-  "minMutationScore": 60
+  "minMutationScore": 60,
+  "maxExcludedMutantPercentage": 35,
+  "maxTimeoutMutantPercentage": 20,
+  "maxUncoveredMutantPercentage": 20
 }
