@@ -1,5 +1,9 @@
 # Connect from another machine
 
+For a Codex client running on the workspace host, start with the
+[local stdio setup](codex.md). Use the SSH setup below when the MCP client
+and the workspace owner are on different machines.
+
 A workstation MCP client can run a local process that opens SSH to a private execution host. SSH carries the stdio MCP stream to a fixed invocation of Monstertacle.Local. Register a dedicated device key, pin the independently verified server host key, and select a dedicated account for each required trust boundary. Turn off PTY allocation and SSH forwarding. Use ordinary OpenSSH administration to install and revoke the key. Authorize the read-only capability first.
 
 For example, the server administrator can set the key's authorized_keys options to `restrict,command="/opt/monstertacle/monstertacle mcp --stdio --workspace /srv/workspaces/review"`. Use installation-owned paths and a workspace the account is authorized to inspect. Enroll the public key after these options. For paths requiring quoting or explicit state configuration, use an administrator-controlled wrapper with fixed arguments. Do not interpolate SSH_ORIGINAL_COMMAND into a shell. Configure any second write-enabled key separately with the fixed `--allow-run` capability. A restricted key does not isolate a user who also has general shell access.
