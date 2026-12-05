@@ -11,7 +11,7 @@ Use one canonical workspace, operating-system account and private state root per
 
 ## Two Local roots on the same machine
 
-The deployment helper takes an exclusive file lock at each pre-existing private root, validates both owner IDs, their common workspace, the exact epochs and zero outstanding writers, then opens the destination. Use the same helper and both canonical roots for all competing transfers. Serialize every maintenance operator with this procedure. The helper has no remote discovery or control over another OS account.
+The release archive includes the PowerShell helper in its scripts directory. The helper takes an exclusive file lock at each pre-existing private root, validates both owner IDs, their common workspace, the exact epochs and zero outstanding writers, then opens the destination. Use the same helper and both canonical roots for all competing transfers. Serialize every maintenance operator with this procedure. The helper has no remote discovery or control over another OS account.
 
 ```powershell
 ./scripts/switch-workspace-owner.ps1 -Cli $cli -Workspace $workspace `

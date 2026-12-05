@@ -21,7 +21,8 @@ function Switch-TestOwner($source, $destination, [switch]$Reverse, [switch]$Refu
     $from, $to = if ($Reverse) { $newRoot, $oldRoot } else { $oldRoot, $newRoot }
     $caught = $false
     try {
-        $null = & "$PSScriptRoot/../scripts/switch-workspace-owner.ps1" -Cli $cliPath -Workspace $workspace `
+        $helper = Join-Path (Split-Path $cliPath) 'scripts/switch-workspace-owner.ps1'
+        $null = & $helper -Cli $cliPath -Workspace $workspace `
             -SourceRoot $from -SourceOwner $source.owner -SourceEpoch $source.epoch `
             -DestinationRoot $to -DestinationOwner $destination.owner -DestinationEpoch $destination.epoch
     } catch { if (!$Refused) { throw }; $caught = $true }
