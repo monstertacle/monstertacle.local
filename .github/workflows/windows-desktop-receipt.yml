@@ -15,7 +15,7 @@ jobs:
       - name: Check out the exact product revision
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: 28d09c60c8907a48937e9660f57c4dc3bf028f83
+          ref: 65e1f3a3a09b20c9adf7eaf718a374855e48502b
           path: candidate
           persist-credentials: false
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
