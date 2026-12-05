@@ -44,6 +44,7 @@ class Stdio:
         self.proc = subprocess.Popen([exe,'--listen','stdio://',*model_config],stdin=subprocess.PIPE,stdout=subprocess.PIPE,
                                      stderr=diagnostics,text=True,encoding='utf-8',env=env,cwd=workspace)
         self.seq = 0
+        self.completed = {}
         self.rpc('initialize',{'clientInfo': {'name':'disposable_windows_probe','version':'1'}})
         self.proc.stdin.write('{"method":"initialized"}\n')
         self.proc.stdin.flush()
@@ -54,10 +55,23 @@ class Stdio:
         self.proc.stdin.flush()
         for line in self.proc.stdout:
             msg=json.loads(line)
+            self.observe(msg)
             if 'method' not in msg and msg.get('id')==self.seq:
                 if 'error' in msg: raise RuntimeError(msg['error'])
                 return msg['result']
         raise RuntimeError('Fixture app server disconnected')
+
+    def observe(self,msg):
+        if msg.get('method')=='turn/completed':
+            turn=msg['params']['turn'];self.completed[turn['id']]=turn
+
+    def await_completion(self, turn):
+        while turn not in self.completed:
+            line=self.proc.stdout.readline()
+            if not line:raise RuntimeError('Fixture app server disconnected before completion')
+            self.observe(json.loads(line))
+        state=self.completed[turn]
+        if state['status']!='completed':raise RuntimeError(('Fixture turn',state['status'],state.get('error')))
 
     def close(self):
         self.proc.terminate()
@@ -105,11 +119,8 @@ try:
     seed=Stdio()
     tid=seed.rpc('thread/start',{'cwd':str(workspace),'ephemeral':False,'approvalPolicy':'on-request'})['thread']['id']
     start=seed.rpc('turn/start',{'threadId':tid,'input':[{'type':'text','text':'Reply with the synthetic receipt.'}]})['turn']['id']
-    for _ in range(100):
-        turns=seed.rpc('thread/turns/list',{'threadId':tid,'limit':1,'itemsView':'full'})['data']
-        if turns and turns[0]['id']==start and turns[0]['status']=='completed': break
-        time.sleep(.1)
-    else: raise RuntimeError('Saved fixture conversation did not finish')
+    seed.await_completion(start)
+    print('Saved a synthetic model turn on the verified Windows app server',flush=True)
     seed.close();seed=None
     server=subprocess.Popen([exe,'--listen','unix://'+str(sock),*model_config],env=env,cwd=workspace,stdout=subprocess.DEVNULL,stderr=diagnostics)
     for _ in range(100):
@@ -117,6 +128,8 @@ try:
         if sock.parent.exists(): break
         time.sleep(.1)
     time.sleep(.5)
+    if server.poll() is not None: raise RuntimeError('Private socket process exited')
+    print('Private Windows listener process running',flush=True)
     sub,ins,principal,request=(str(uuid.uuid4()) for _ in range(4))
     scoped('enroll',sub,ins,principal,tid)
     scoped('run','--id',request,'--subscription',sub,'Inspect this harmless fixture.')
