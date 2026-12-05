@@ -31,16 +31,7 @@ public sealed class DesktopDeliveryTests
 
     private async Task VerifyDeliveryAsync(DesktopPeer peer, string directory, DesktopRoute route, bool loseResponse)
     {
-        Assert.Equal(4, await Program.Main(["desktop-step", directory]));
-        Assert.Equal(0, await Program.Main(["desktop-init", directory]));
-        Assert.Equal(1, await Program.Main(["desktop-init", directory]));
-        Assert.Equal(1, await Program.Main(["desktop-step", directory]));
-        Assert.Empty(peer.Sent);
-        peer.Archived = false;
-        peer.Oversized = true;
-        Assert.Equal(3, await Program.Main(["desktop-step", directory]));
-        Assert.Empty(peer.Sent);
-        peer.Oversized = false;
+        await VerifyPreparationAsync(peer, directory, route);
         peer.Incomplete = true;
         var competing = await Task.WhenAll(Program.Main(["desktop-step", directory]), Program.Main(["desktop-step", directory]));
         Assert.Contains(loseResponse ? 1 : 3, competing);
@@ -61,6 +52,22 @@ public sealed class DesktopDeliveryTests
         Assert.Single(peer.Sent);
         Assert.Equal(1, peer.ResumeCount);
         await VerifyStoredReceiptAsync(route, directory, packet, peer);
+        await VerifyStaleCheckpointAsync(route, directory, peer);
+    }
+
+    private static async Task VerifyPreparationAsync(DesktopPeer peer, string directory, DesktopRoute route)
+    {
+        Assert.Equal(4, await Program.Main(["desktop-step", directory]));
+        Assert.Equal(0, await Program.Main(["desktop-init", directory]));
+        File.Copy(route.Options(directory).StatePath, Path.Combine(directory, "before-send.sqlite"));
+        Assert.Equal(1, await Program.Main(["desktop-init", directory]));
+        Assert.Equal(1, await Program.Main(["desktop-step", directory]));
+        Assert.Empty(peer.Sent);
+        peer.Archived = false;
+        peer.Oversized = true;
+        Assert.Equal(3, await Program.Main(["desktop-step", directory]));
+        Assert.Empty(peer.Sent);
+        peer.Oversized = false;
     }
 
     private static async Task VerifyStoredReceiptAsync(DesktopRoute route, string directory, DesktopPacket packet, DesktopPeer peer)
@@ -79,6 +86,19 @@ public sealed class DesktopDeliveryTests
         File.Move(Path.Combine(directory, "backup.sqlite"), route.Options(directory).StatePath);
         Assert.Equal(0, await Program.Main(["desktop-step", directory]));
         Assert.Single(peer.Sent);
+    }
+
+    private static async Task VerifyStaleCheckpointAsync(DesktopRoute route, string directory, DesktopPeer peer)
+    {
+        File.Copy(Path.Combine(directory, "before-send.sqlite"), route.Options(directory).StatePath, true);
+        Assert.Equal(3, await Program.Main(["desktop-step", directory]));
+        Assert.Single(peer.Sent);
+        using var checkpoint = await DeliveryCheckpoint.OpenExistingAsync(route.Options(directory), CancellationToken.None);
+        var state = await checkpoint.ReadAsync(CancellationToken.None);
+        Assert.Equal(DeliveryPhase.Pending, state.Phase);
+        Assert.Equal(0, state.Position);
+        Assert.Equal(0, state.Attempts);
+        Assert.Null(state.Acknowledgement);
     }
 
     private Task WritePage(string directory, int after, params DesktopEvent[] events)

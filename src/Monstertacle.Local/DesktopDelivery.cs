@@ -25,8 +25,9 @@ internal sealed class DesktopDelivery(IDeliveryCheckpoint checkpoint, DesktopIde
         await conversation.CheckAvailableAsync(token);
         if (state.Phase == DeliveryPhase.Pending)
         {
-            var prior = await conversation.InspectAsync(payload, packet.Attempt, beforeSend: true, token);
-            if (!prior.Complete || prior.Item is not null) return new("history_unavailable", state.Position);
+            var prior = await conversation.InspectAsync(payload, packet, beforeSend: true, token);
+            if (prior.ConflictingEvent || prior.Item is not null) return new("event_already_observed", state.Position);
+            if (!prior.Complete) return new("history_unavailable", state.Position);
             await conversation.ResumeAsync(token);
             if (await authorize(token) != next) throw new UnauthorizedAccessException();
             await checkpoint.MarkSendingAsync(token);
@@ -41,7 +42,7 @@ internal sealed class DesktopDelivery(IDeliveryCheckpoint checkpoint, DesktopIde
         Func<CancellationToken, Task<DesktopEvent?>> authorize, string stateDirectory, CancellationToken token)
     {
         string payload = Encoding.UTF8.GetString(pending.Payload.Span);
-        var history = await conversation.InspectAsync(payload, packet.Attempt, beforeSend: false, token);
+        var history = await conversation.InspectAsync(payload, packet, beforeSend: false, token);
         var match = history.Item;
         if (!history.Complete || match is null || !ObservedTurn.Agrees(stateDirectory, packet.Attempt, match.Turn)) return new("uncertain", packet.Event.Cursor - 1);
         if (await authorize(token) != packet.Event) throw new UnauthorizedAccessException();

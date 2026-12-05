@@ -6,6 +6,8 @@ public sealed class DesktopEvidenceTests
 {
     private const string Payload = "{\"attempt\":\"only-this-attempt\"}";
     private static readonly Guid Turn = Guid.NewGuid();
+    private static readonly DesktopPacket Packet = new("only-this-attempt", new(Turn, Turn, Turn, Turn, Turn),
+        new(1, Guid.NewGuid(), Guid.NewGuid(), "Failed", "Unknown", null));
     private static object Output(string text, string item = "item", string? scope = null) =>
         new { type = "functionCallOutput", name = "monstertacle_completion", @namespace = scope, id = item, output = text };
     private static JsonElement History(params object[] items) => JsonSerializer.SerializeToElement(
@@ -13,7 +15,7 @@ public sealed class DesktopEvidenceTests
 
     private static SavedItem? Match(JsonElement history, string bytes)
     {
-        var scan = new SavedHistory(bytes, bytes == Payload ? "only-this-attempt" : "another-attempt");
+        var scan = new SavedHistory(bytes, bytes == Payload ? Packet : Packet with { Attempt = "another-attempt" });
         return scan.Observe(history.GetProperty("data")) ? scan.Item : null;
     }
 
@@ -32,6 +34,21 @@ public sealed class DesktopEvidenceTests
         Assert.Null(Match(History(Output(Payload, " ")), Payload));
         var summary = JsonSerializer.SerializeToElement(new { nextCursor = (string?)null, data = new[] { new { itemsView = "summary" } } });
         Assert.Null(Match(summary, Payload));
+    }
+
+    [Fact]
+    public void ForeignAttemptInTheSameRouteBlocksReuseOfTheStableEvent()
+    {
+        var scan = new SavedHistory("fresh", Packet);
+        var previous = Packet with { Attempt = "another-attempt" };
+        string Encoded(DesktopPacket record) => JsonSerializer.Serialize(record, LocalProtocol.Json);
+        var otherRoute = previous with { Destination = previous.Destination with { Principal = Guid.NewGuid() } };
+        var otherEvent = previous with { Event = previous.Event with { EventId = Guid.NewGuid() } };
+        Assert.True(scan.Observe(History(Output(Encoded(otherRoute)), Output(Encoded(otherEvent))).GetProperty("data")));
+        Assert.False(scan.ConflictingEvent);
+        Assert.False(scan.Observe(History(Output(Encoded(previous))).GetProperty("data")));
+        Assert.True(scan.ConflictingEvent);
+        Assert.Null(scan.Item);
     }
 
     [Theory]
