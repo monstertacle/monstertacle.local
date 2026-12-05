@@ -11,6 +11,7 @@ $run = Join-Path $OutputDirectory ('mutation/' + [guid]::NewGuid().ToString('N')
 $framework = if ($IsWindows) { 'net11.0-windows' } else { 'net11.0' }
 $null = [IO.Directory]::CreateDirectory($run)
 $workspaces = [IO.Directory]::CreateTempSubdirectory('mst-mut-').FullName
+$checkout = Join-Path $workspaces 'checkout'
 $controller = [Diagnostics.Process]::GetCurrentProcess()
 $started = $controller.StartTime.ToUniversalTime().Ticks
 $shell = $controller.MainModule.FileName
@@ -31,6 +32,16 @@ foreach ($arg in @('-NoProfile','-NonInteractive','-File',"$PSScriptRoot/metrics
 }
 $supervisor = $null
 try {
+    # Give this run a unique executable identity even when a mutant changes its workspace arguments.
+    $inputs = @(git -c core.quotepath=false ls-files --cached --others --exclude-standard -- src tests .config/dotnet-tools.json global.json NuGet.Config Monstertacle.Local.slnx 'Directory.Build.*' 'Directory.Packages.*')
+    if ($LASTEXITCODE -or !$inputs.Count) { throw 'Cannot enumerate mutation build inputs.' }
+    foreach ($inputFile in $inputs) {
+        $source = Join-Path $root $inputFile
+        if (![IO.File]::Exists($source)) { continue }
+        $destination = Join-Path $checkout $inputFile
+        $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($destination))
+        [IO.File]::Copy($source, $destination)
+    }
     $supervisor = [Diagnostics.Process]::Start($start)
     while (!$supervisor.WaitForExit(500)) { }
     $runnerCode = $supervisor.ExitCode
@@ -47,9 +58,9 @@ if (!(Test-Path $raw -PathType Leaf)) { throw "Stryker produced no mutation repo
 $evidence = Get-Content -Raw $raw | ConvertFrom-Json -AsHashtable -Depth 100
 $measured = foreach ($entry in $evidence.files.GetEnumerator()) {
     $path = [IO.Path]::GetFullPath($entry.Key, $evidence.projectRoot)
-    $relative = [IO.Path]::GetRelativePath($root, $path).Replace('\', '/')
+    $relative = [IO.Path]::GetRelativePath($checkout, $path).Replace('\', '/')
     if ($relative -cnotin $ProductSources) { throw "Unexpected mutation source $relative." }
-    if (![string]::Equals([IO.File]::ReadAllText($path), $entry.Value.source, [StringComparison]::Ordinal)) {
+    if (![string]::Equals([IO.File]::ReadAllText((Join-Path $root $relative)), $entry.Value.source, [StringComparison]::Ordinal)) {
         throw "Mutation source differs from the checkout for $relative."
     }
     $relative
