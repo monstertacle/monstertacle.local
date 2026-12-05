@@ -11,17 +11,12 @@ internal sealed class AcpConnection : IAsyncDisposable
     private readonly Task drainErrors;
     private int sequence;
 
-    internal AcpConnection(string workspace)
+    internal AcpConnection(string workspace, AgentCommand command)
     {
-        string? configured = Environment.GetEnvironmentVariable("MONSTERTACLE_ACP_EXECUTABLE");
-        if (configured is not null && !Path.IsPathFullyQualified(configured)) throw new InvalidDataException();
-        var info = new ProcessStartInfo(configured ?? "opencode") { WorkingDirectory = workspace, UseShellExecute = false,
+        var info = new ProcessStartInfo(command.Executable) { WorkingDirectory = workspace, UseShellExecute = false,
             RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true,
             StandardInputEncoding = new UTF8Encoding(false), StandardOutputEncoding = new UTF8Encoding(false, true) };
-        string? configuredArgs = Environment.GetEnvironmentVariable("MONSTERTACLE_ACP_ARGS");
-        string[] args = configuredArgs is null ? ["acp", "--pure"] :
-            JsonSerializer.Deserialize<string[]>(configuredArgs) ?? throw new InvalidDataException();
-        foreach (string arg in args) info.ArgumentList.Add(arg);
+        foreach (string arg in command.Arguments) info.ArgumentList.Add(arg);
         agent = Process.Start(info) ?? throw new IOException();
         lines = new(agent.StandardOutput);
         drainErrors = agent.StandardError.BaseStream.CopyToAsync(Stream.Null);

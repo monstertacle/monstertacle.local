@@ -1,4 +1,4 @@
-<!-- Sync impact: initial ratification 1.0.0. Applies to every spec, plan, test and release. -->
+<!-- Sync impact: 1.0.0 to 1.1.0 adds Principle VI, enforceable metrics and independent critical review. Applies to plans, tasks and qualification. -->
 # Monstertacle.Local Constitution
 
 ## I. Local product and explicit ownership
@@ -16,7 +16,10 @@ Use C# and .NET with nullable references, warnings as errors and asynchronous or
 ## V. Specification and verification
 Analyze current source and contracts before extending them. Record the evidence, user stories, failure behavior and independent acceptance tests in Spec Kit. Observe failing behavior before fixing it. Test the public entry points, including a real subprocess, disconnect, concurrent or repeated submission, host restart and scoped MCP access. Use native CI for every supported platform. A fixture verifies the protocol it exercises; a live-model claim requires a separate live-model result.
 
-## Governance
-Every feature has a specification, implementation plan and tracked tasks. Review changes against all five principles. Amend this document in Git with the reason and impact. Breaking governance changes increment the major version, new rules increment minor, clarifications increment patch. Apply the same review and verification to autonomous changes.
+## VI. Blocking engineering metrics and independent review
+Pin Codemetr, Codemetr Cover and the mutation runner. Evaluate all authored C# and collect every product file on both native platforms. Guard structure, all five SOLID analyses, dependencies, cohesion, complexity, maintainability, duplication, whole and changed coverage, CRAP and measured mutation outcomes. Incomplete evidence, tool failures and violated limits fail qualification. Review any threshold change in the same manner as a production change. Preserve meaningful behavioral assertions and keep production code free of coverage exclusions. Validate changes affecting trust boundaries or quality gates with two independent critical reviews, one on the runtime boundary and one on the measurement itself. Record findings, remedies and unresolved limitations.
 
-**Version** 1.0.0 | **Ratified** 2026-12-05 | **Last amended** 2026-12-05
+## Governance
+Every feature has a specification, implementation plan and tracked tasks. Review changes against all six principles. Amend this document in Git with the reason and impact. Breaking governance changes increment the major version, new rules increment minor, clarifications increment patch. Apply the same review and verification to autonomous changes.
+
+**Version** 1.1.0 | **Ratified** 2026-12-05 | **Last amended** 2026-12-05

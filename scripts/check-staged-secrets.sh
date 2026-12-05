@@ -10,7 +10,7 @@ root=$(git rev-parse --show-toplevel 2>/dev/null) || fail 'Run inside a Git work
 cd -- "$root" || fail 'Cannot enter the Git working tree.'
 
 if ! command -v gitleaks >/dev/null || [[ $(gitleaks version 2>/dev/null) != 8.30.1 ]]; then
-    fail 'Install official Gitleaks 8.30.1 and add it to PATH. See docs/secret-handling.md.'
+    fail 'Install official Gitleaks 8.30.1 and add it to PATH. See docs/quality.md.'
 fi
 
 # Gitleaks loads this file from the repository even with an explicit configuration.
@@ -21,6 +21,14 @@ fi
 # Check the index independently of the scanner's Git subprocess.
 git diff --cached --no-ext-diff --no-textconv -- . >/dev/null 2>&1 ||
     fail 'Cannot read the staged diff.'
+
+# Check names against the index, including files added with git add --force.
+while IFS= read -r -d '' path; do
+    case "${path##*/}" in
+        .env.example) ;;
+        .env|.env.*|*.pfx|*.key|*.pem|agent.json|*.sqlite|*.sqlite3|*.db) fail 'A private state or credential path is staged.' ;;
+    esac
+done < <(git diff --cached --name-only --diff-filter=ACMRT -z)
 
 unset GITLEAKS_CONFIG
 export GITLEAKS_CONFIG_TOML=$'[extend]\nuseDefault = true'

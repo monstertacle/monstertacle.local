@@ -21,8 +21,10 @@ internal sealed class LocalClient(Workspace workspace)
             {
                 if (!started)
                 {
-                    if (request.Operation == "host-stop") return new(true, State: "Stopped");
-                    StartDetached();
+                    if (request.Operation == "host-stop" && !await workspace.HostOwnsStateAsync()) return new(true, State: "Stopped");
+                    if (request.Operation is not ("run" or "host-stop") && !Directory.Exists(workspace.StatePath))
+                        return LocalReply.Fail("not_found");
+                    if (request.Operation != "host-stop") StartDetached();
                     started = true;
                 }
                 if (timer.Elapsed > TimeSpan.FromSeconds(12)) return LocalReply.Fail("host_unavailable");
@@ -31,28 +33,28 @@ internal sealed class LocalClient(Workspace workspace)
             }
             // Once connected, any lost response is uncertain. Only a caller retaining the request ID may retry.
             await LocalProtocol.WriteAsync(pipe, request, deadline.Token);
-            return await LocalProtocol.ReadAsync<LocalReply>(pipe, deadline.Token);
+            var reply = await LocalProtocol.ReadAsync<LocalReply>(pipe, deadline.Token);
+            if (request.Operation == "host-stop")
+                while (await workspace.HostOwnsStateAsync()) await Task.Delay(40, deadline.Token);
+            return reply;
         }
     }
 
     private void StartDetached()
     {
-        string self = Environment.ProcessPath ?? throw new InvalidOperationException();
-        var info = new ProcessStartInfo { UseShellExecute = false, CreateNoWindow = true,
-            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true };
-        if (OperatingSystem.IsLinux())
+        bool embedded = Assembly.GetEntryAssembly() != Assembly.GetExecutingAssembly();
+        string self = embedded ? "dotnet" : Environment.ProcessPath ?? throw new InvalidOperationException();
+        var info = new ProcessStartInfo(self)
         {
-            info.FileName = "/usr/bin/setsid";
-            info.ArgumentList.Add(self);
-        }
-        else if (OperatingSystem.IsWindows()) info.FileName = self;
-        else throw new PlatformNotSupportedException();
+            UseShellExecute = false,
+            StartDetached = true,
+            InheritedHandles = []
+        };
         if (Path.GetFileNameWithoutExtension(self).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
             info.ArgumentList.Add(Assembly.GetExecutingAssembly().Location);
         info.ArgumentList.Add("host");
         info.ArgumentList.Add("--workspace");
         info.ArgumentList.Add(workspace.DirectoryPath);
         using var child = Process.Start(info) ?? throw new InvalidOperationException();
-        child.StandardInput.Close();
     }
 }

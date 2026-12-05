@@ -1,5 +1,5 @@
 # Tasks for Structured agent execution
 
-- [ ] T001 Record the failing acceptance scenario in tests before implementation.
-- [ ] T002 Implement the specified public behavior in src and document its entry points.
-- [ ] T003 Run the independent verification and record its outcome.
+- [x] T001 Specify ACP handshake, bounded results and the lost-response scenario.
+- [x] T002 Pin the chosen executable to the private store and implement one structured native turn.
+- [x] T003 Verify OpenCode against a local model fixture, test protocol errors, reject stale recovery decisions and verify workspace reservations.

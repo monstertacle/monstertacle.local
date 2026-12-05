@@ -8,12 +8,12 @@ namespace Monstertacle.Local;
 
 internal static class McpEndpoint
 {
-    internal static async Task ServeAsync(LocalClient client, bool allowRun, CancellationToken token)
+    internal static async Task ServeAsync(LocalClient client, bool allowRun, Stream input, Stream output, CancellationToken token)
     {
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { ContentRootPath = AppContext.BaseDirectory });
         builder.Services.AddLogging(log => log.ClearProviders());
         builder.Services.AddSingleton(client);
-        var server = builder.Services.AddMcpServer().WithStdioServerTransport().WithTools<ReadTools>();
+        var server = builder.Services.AddMcpServer().WithStreamServerTransport(input, output).WithTools<ReadTools>();
         if (allowRun) server.WithTools<SubmitTool>();
         using var host = builder.Build();
         await host.RunAsync(token);

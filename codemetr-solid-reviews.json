@@ -1,0 +1,8 @@
+[
+  {
+    "principle": "s",
+    "subject": "Monstertacle.Local.AcpProvider",
+    "sha256": "C790133238A0B559DC46FFE605091FA11CB61F6BAD2E2BD021113213D7881FE7",
+    "reason": "The five measured groups implement the five lifecycle operations of ISessionProvider. NativeSessionRecoveryTests covers inspection, cancellation and binding behavior."
+  }
+]

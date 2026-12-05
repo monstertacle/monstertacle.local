@@ -4,5 +4,6 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/AcpPeer/AcpPeer.csproj" />
+    <Project Path="tests/Monstertacle.Local.Tests/Monstertacle.Local.Tests.csproj" />
   </Folder>
 </Solution>

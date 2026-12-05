@@ -1,5 +1,9 @@
 name: Qualify local host
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -40,6 +44,14 @@ jobs:
       - name: Build and verify public entry points
         shell: pwsh
         run: ./scripts/qualify.ps1
+      - name: Verify forced-command SSH transport
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get -qq install openssh-server
+          sudo install -d -m 0755 /run/sshd
+          bash tests/ssh.sh artifacts/local/monstertacle tests/AcpPeer/bin/Release/net11.0/AcpPeer.dll
       - name: Archive distribution
         shell: bash
         run: |
@@ -51,3 +63,45 @@ jobs:
           path: |
             monstertacle-*.tar.gz
             monstertacle-*.sha256
+  metrics:
+    name: Codemetr ${{ matrix.mode }} (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        mode: [Quality, Mutation]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          global-json-file: global.json
+          dotnet-version: '10.0.x'
+      - name: Restore locked projects
+        run: dotnet restore Monstertacle.Local.slnx --locked-mode
+      - name: Run blocking qualification
+        shell: pwsh
+        env:
+          DIFF_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          GATE_MODE: ${{ matrix.mode }}
+        run: |
+          $base = $env:DIFF_BASE
+          if (!$base -or $base -match '^0+$') { $base = git rev-list --max-parents=0 HEAD | Select-Object -First 1 }
+          ./scripts/metrics.ps1 -Mode $env:GATE_MODE -Base $base
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: metrics-${{ matrix.os }}-${{ matrix.mode }}
+          if-no-files-found: warn
+          path: |
+            artifacts/metrics/structure.json
+            artifacts/metrics/design.json
+            artifacts/metrics/coverage.json
+            TestResults/codemetr-cover/**/*.trx
+            artifacts/metrics/diff-provenance.json
+            artifacts/metrics/mutation.json
+            artifacts/metrics/mutation/**/reports/mutation-report.json

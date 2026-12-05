@@ -40,7 +40,7 @@
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-[Gates determined based on constitution file]
+Record how the change protects workspace ownership, private state and credentials. Identify the public behavior and test it at the CLI or transport boundary. List the native platforms, the exact-base Codemetr checks and mutation evidence. Changes to trust or measurement boundaries require two independent critical reviews. See `.specify/memory/constitution.md`.
 
 ## Project Structure
 

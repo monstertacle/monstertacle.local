@@ -1,3 +1,4 @@
+using Monstertacle.Multisession.Contracts;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -19,7 +20,8 @@ internal sealed record Workspace(string DirectoryPath, string StatePath, string 
         string key = OperatingSystem.IsWindows() ? directory.ToUpperInvariant() : directory;
         byte[] digest = SHA256.HashData(Encoding.UTF8.GetBytes(key));
         var statePath = Path.Combine(storage, Convert.ToHexStringLower(digest));
-        byte[] endpoint = SHA256.HashData(Encoding.UTF8.GetBytes(statePath));
+        string endpointKey = OperatingSystem.IsWindows() ? statePath.ToUpperInvariant() : statePath;
+        byte[] endpoint = SHA256.HashData(Encoding.UTF8.GetBytes(endpointKey));
         return new(directory, statePath, "mst-local-" + Convert.ToHexStringLower(endpoint)[..40], new Guid(digest.AsSpan(0, 16)));
     }
 
@@ -36,14 +38,31 @@ internal sealed record Workspace(string DirectoryPath, string StatePath, string 
         return Path.TrimEndingDirectorySeparator(current);
     }
 
-    internal void PreparePrivateDirectory()
+    internal async ValueTask<NativeLease> AcquirePrivateDirectoryAsync(CancellationToken token)
     {
-        if (OperatingSystem.IsWindows()) Directory.CreateDirectory(StatePath);
-        else
+        string storage = Path.GetDirectoryName(StatePath)!;
+        Directory.CreateDirectory(Path.GetDirectoryName(storage)!);
+        // Share a root across workspaces. Hold its lease only while verifying or creating the child.
+        for (int attempt = 0; ; attempt++)
         {
-            const UnixFileMode owner = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
-            Directory.CreateDirectory(StatePath, owner);
-            if ((File.GetUnixFileMode(StatePath) & ~owner) != 0) throw new UnauthorizedAccessException("State directory is not private.");
+            bool exists = Directory.Exists(storage);
+            try
+            {
+                await using var root = exists ? NativeLease.OpenExisting(storage) : NativeLease.CreateNew(storage);
+                return Directory.Exists(StatePath) ? NativeLease.OpenExisting(StatePath) : NativeLease.CreateNew(StatePath);
+            }
+            catch (SessionOperationException e) when (attempt < 8 &&
+                (e.Failure.Code == ErrorCode.StoreAlreadyOwned || !exists && Directory.Exists(storage)))
+            {
+                await Task.Delay(25, token);
+            }
         }
+    }
+
+    internal async ValueTask<bool> HostOwnsStateAsync()
+    {
+        if (!Directory.Exists(StatePath)) return false;
+        try { await using var probe = NativeLease.OpenExisting(StatePath); return false; }
+        catch (SessionOperationException e) when (e.Failure.Code == ErrorCode.StoreAlreadyOwned) { return true; }
     }
 }

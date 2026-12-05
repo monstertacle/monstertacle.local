@@ -1,5 +1,5 @@
 # Tasks for Durable local workspace host
 
-- [ ] T001 Record the failing acceptance scenario in tests before implementation.
-- [ ] T002 Implement the specified public behavior in src and document its entry points.
-- [ ] T003 Run the independent verification and record its outcome.
+- [x] T001 Specify admission, conflicting replays, process lifetime and same-UUID recovery.
+- [x] T002 Implement the per-workspace host, owner-only store, named pipe and request fingerprint checks.
+- [x] T003 Exercise 12 simultaneous clients, terminate the waiting client and separately terminate the host. Verify one dispatch and durable observations.
