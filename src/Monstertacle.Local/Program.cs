@@ -16,6 +16,8 @@ internal static class Program
         {
             if (args is ["desktop-init" or "desktop-step", var directory])
                 return await DesktopCommand.RunAsync(args[0], directory, stop.Token);
+            if (args is ["native-export", var staging, var digest, var epoch, "--workspace", var path])
+                return await NativeExport.RunAsync(staging, digest, CliArguments.Identifier(epoch), Workspace.Open(path), stop.Token);
             return await InvokeAsync(CliOptions.Parse(args), stop.Token);
         }
         catch (OperationCanceledException) when (stop.Token.IsCancellationRequested) { return 130; }

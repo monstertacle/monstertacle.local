@@ -14,8 +14,7 @@ internal sealed class LocalClient(Workspace workspace)
         bool started = false;
         while (true)
         {
-            await using var pipe = new NamedPipeClientStream(".", workspace.PipeName, PipeDirection.InOut,
-                PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+            await using var pipe = OpenPipe();
             try { await pipe.ConnectAsync(160, deadline.Token); }
             catch (TimeoutException)
             {
@@ -32,12 +31,28 @@ internal sealed class LocalClient(Workspace workspace)
                 continue;
             }
             // Once connected, any lost response is uncertain. Only a caller retaining the request ID may retry.
-            await LocalProtocol.WriteAsync(pipe, request, deadline.Token);
-            var reply = await LocalProtocol.ReadAsync<LocalReply>(pipe, deadline.Token);
+            var reply = await ExchangeAsync(pipe, request, deadline.Token);
             if (request.Operation == "host-stop")
                 while (await workspace.HostOwnsStateAsync()) await Task.Delay(40, deadline.Token);
             return reply;
         }
+    }
+
+    internal async Task<AdmissionStatus?> ReadRunningAdmissionAsync(CancellationToken token)
+    {
+        await using var pipe = OpenPipe();
+        try { await pipe.ConnectAsync(160, token); }
+        catch (TimeoutException) { return null; }
+        return (await ExchangeAsync(pipe, new("admission"), token)).Admission;
+    }
+
+    private NamedPipeClientStream OpenPipe() => new(".", workspace.PipeName, PipeDirection.InOut,
+        PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+
+    private static async Task<LocalReply> ExchangeAsync(Stream pipe, LocalRequest request, CancellationToken token)
+    {
+        await LocalProtocol.WriteAsync(pipe, request, token);
+        return await LocalProtocol.ReadAsync<LocalReply>(pipe, token);
     }
 
     private void StartDetached()

@@ -16,6 +16,7 @@ internal sealed record CliOptions(string Command, string WorkspacePath, Guid Id,
         monstertacle drain|admission [--workspace DIR] [--json]
         monstertacle resume-admission DRAIN_EPOCH [--workspace DIR] [--json]
         monstertacle desktop-init|desktop-step PRIVATE_ROUTE_DIRECTORY
+        monstertacle native-export PRIVATE_DIRECTORY SOURCE_SHA256 DRAIN_EPOCH --workspace DIR
         monstertacle host|host-stop [--workspace DIR]
         Use '-' as TASK to read private task text from stdin. Save the UUID before a retry.
         """;
